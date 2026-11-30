@@ -42,6 +42,7 @@ class Strategie:
     sortie = "Vente au stop, à l'objectif ou à la durée maximale."
     duree_max = 10
     sortie_mm5 = False   # True : sortie à la clôture dès que le cours repasse au-dessus de la MM5
+    sortie_sous_mm10 = False  # True : sortie à la clôture dès que le cours passe sous sa MM10 (suivi de tendance)
 
     def signaux(self, df: pd.DataFrame) -> pd.DataFrame:
         raise NotImplementedError
@@ -58,7 +59,8 @@ class Strategie:
 
     def infos(self) -> dict:
         return {"id": self.id, "nom": self.nom, "court": self.court, "description": self.description,
-                "style": self.style, "duree_max": self.duree_max, "sortie": self.sortie, "sortie_mm5": self.sortie_mm5}
+                "style": self.style, "duree_max": self.duree_max, "sortie": self.sortie, "sortie_mm5": self.sortie_mm5,
+                "sortie_sous_mm10": self.sortie_sous_mm10}
 
 
 # ----------------------------------------------------------------------------- rebond
@@ -234,7 +236,59 @@ class Rsi2(Strategie):
         return out
 
 
-STRATEGIES: dict[str, Strategie] = {s.id: s for s in (Rsi2(), Rebond(), Cassure(), Pullback())}
+# ----------------------------------------------------------------------------- gap sur résultats
+class Gap(Strategie):
+    id, nom, style = "gap", "Gap sur résultats", "Dérive post-annonce (momentum)"
+    court = "Achète le lendemain d'un bond sur très fort volume (résultats, annonce), pour la suite du mouvement."
+    description = ("Après une très bonne surprise (résultats, relèvement des prévisions…), une action ouvre en "
+                   "forte hausse sur un volume exceptionnel et tient son gain dans la journée. Les études montrent "
+                   "que ces actions ont tendance à continuer de monter pendant plusieurs semaines (« dérive "
+                   "post-annonce »). On achète à l'ouverture du lendemain ; si le cours revient sous le plus bas "
+                   "du jour du bond, l'annonce est « digérée » et on sort.")
+    def __init__(self, seuil=0.05, vol=3.0, duree=20, sortie_mm10=True, tendance=False, ident="gap"):
+        self.seuil, self.vol, self.duree_max, self.sortie_sous_mm10, self.tendance = seuil, vol, duree, sortie_mm10, tendance
+        self.id = ident
+        self.sortie = (f"Stop sous le plus bas du jour du bond ; sortie dès que le cours clôture sous sa moyenne "
+                       f"10 jours, au plus tard après {duree} séances." if sortie_mm10 else
+                       f"Stop sous le plus bas du jour du bond ; sortie après {duree} séances.")
+
+    def signaux(self, df):
+        prev = df["Close"].shift(1)
+        rng = (df["High"] - df["Low"]).replace(0, np.nan)
+        gap = (df["Open"] / prev - 1 >= self.seuil) & (df["Close"] / prev - 1 >= self.seuil)
+        tient = (df["Close"] - df["Low"]) / rng >= 0.5
+        cond = gap & tient & (df["Vol_ratio"] >= self.vol) & (df["Valeur_echangee20"] >= LIQUIDITE_MIN)
+        if self.tendance:
+            cond &= df["Close"] > df["SMA200"]
+        df["Setup"] = cond
+        df["Signal"] = cond
+        df["Formation"] = pd.Series(False, index=df.index)
+        return df
+
+    def niveaux(self, d):
+        stop = min(d["Low"] - 0.5 * d["ATR14"], d["Close"] - d["ATR14"])
+        return stop, d["Close"] + 3 * d["ATR14"]
+
+    def technique(self, df):
+        d = df.iloc[-1]
+        prev = df["Close"].iloc[-2]
+        rng = (d["High"] - d["Low"]) or np.nan
+        return {
+            "Ampleur du bond": (c01((d["Close"] / prev - 1) / 0.15), 15),
+            "Volume exceptionnel": (c01((d["Vol_ratio"] - 2) / 6), 10),
+            "Tenue dans la journée": (c01((d["Close"] - d["Low"]) / rng), 10),
+            "Tendance de fond": ((0.5 if d["Close"] > d["SMA200"] else 0) + (0.5 if d["SMA50"] > d["SMA200"] else 0), 5),
+        }
+
+    def pourquoi(self, df):
+        d = df.iloc[-1]
+        prev = df["Close"].iloc[-2]
+        return [f"Bond de {(d['Close'] / prev - 1) * 100:+.1f} % (ouverture {(d['Open'] / prev - 1) * 100:+.1f} %)",
+                f"Volume ×{d['Vol_ratio']:.1f} par rapport à la moyenne",
+                "Le cours a tenu son gain dans la séance (clôture dans la moitié haute)"]
+
+
+STRATEGIES: dict[str, Strategie] = {s.id: s for s in (Gap(), Rsi2(), Rebond(), Cassure(), Pullback())}
 
 
 # ----------------------------------------------------------------------------- backtest
@@ -243,6 +297,7 @@ def backtest(df: pd.DataFrame, strat: Strategie) -> list[dict]:
     trades = []
     o, h, l, c = (df[k].to_numpy() for k in ("Open", "High", "Low", "Close"))
     sma5 = df["Close"].rolling(5).mean().to_numpy()
+    sma10 = df["Close"].rolling(10).mean().to_numpy()
     signaux = np.flatnonzero(df["Signal"].fillna(False).to_numpy())
     libre, n = 0, len(df)
     for i in signaux:
@@ -262,6 +317,10 @@ def backtest(df: pd.DataFrame, strat: Strategie) -> list[dict]:
             if strat.sortie_mm5:
                 if c[j] > sma5[j]:
                     resultat, sortie, j_fin = "objectif", c[j], j
+                    break
+            elif strat.sortie_sous_mm10:
+                if j > i + 1 and c[j] < sma10[j]:
+                    resultat, sortie, j_fin = "objectif" if c[j] > entree else "temps", c[j], j
                     break
             elif h[j] >= objectif:
                 resultat, sortie, j_fin = "objectif", max(objectif, o[j]), j
@@ -362,6 +421,7 @@ def _fiche(ticker, df, strat: Strategie, statut, trades) -> dict:
         "duree_max": strat.duree_max,
         "sortie": strat.sortie,
         "sortie_mm5": strat.sortie_mm5,
+        "sortie_sous_mm10": strat.sortie_sous_mm10,
         "sma5": None if pd.isna(d.get("SMA5", np.nan)) else round(float(d["SMA5"]), 4),
         "historique": hist,
         "alertes": alertes,
@@ -400,7 +460,7 @@ def classement(trades: dict[tuple[str, str], list[dict]], validation: dict | Non
                 crit = va.get("moy") or 0
             elif not val:
                 ok = st["n"] >= MIN_TRADES_RECO and (st["rendement_moyen"] or 0) > 0
-                crit = st["rendement_par_jour"] or 0
+                crit = st.get("rendement_par_jour") or 0
             else:
                 ok, crit = False, 0
             if ok and crit > score_m:

@@ -53,7 +53,7 @@ def enregistrer(journal: list[dict], fiches: list[dict]) -> int:
             "id": f["id"], "ticker": f["ticker"], "nom": f["nom"], "marche": f["marche"],
             "strategie": f["strategie"], "date_signal": f["date"], "cours_signal": f["cours"],
             "stop_signal": f["stop"], "objectif_signal": f["objectif"], "duree_max": f["duree_max"],
-            "sortie_mm5": f.get("sortie_mm5", False),
+            "sortie_mm5": f.get("sortie_mm5", False), "sortie_sous_mm10": f.get("sortie_sous_mm10", False),
             "score": f.get("score"), "verdict": f.get("verdict_code"), "statut": "en_attente",
         })
         n += 1
@@ -77,6 +77,7 @@ def mettre_a_jour(journal: list[dict], donnees: dict[str, pd.DataFrame]) -> None
         e.update({"entree": round(entree, 4), "stop": round(stop, 4), "objectif": round(objectif, 4),
                   "date_entree": str(apres.index[0].date())})
         sma5 = df["Close"].rolling(5).mean()
+        sma10 = df["Close"].rolling(10).mean()
         for j, (idx, b) in enumerate(apres.iloc[: e["duree_max"]].iterrows()):
             sortie = None
             if b["Low"] <= stop:
@@ -84,6 +85,9 @@ def mettre_a_jour(journal: list[dict], donnees: dict[str, pd.DataFrame]) -> None
             elif e.get("sortie_mm5"):
                 if b["Close"] > sma5.get(idx, np.inf):
                     statut, sortie = "objectif", b["Close"]
+            elif e.get("sortie_sous_mm10"):
+                if j > 0 and b["Close"] < sma10.get(idx, -np.inf):
+                    statut, sortie = ("objectif" if b["Close"] > entree else "temps"), b["Close"]
             elif b["High"] >= objectif:
                 statut, sortie = "objectif", max(objectif, b["Open"])
             if sortie is not None:

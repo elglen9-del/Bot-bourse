@@ -338,6 +338,34 @@ def main():
             f = lambda s: (f"{s['n']:5d} trades {s['reussite'] * 100:3.0f} % gagnants {s['moy'] * 100:+.2f} %/trade "
                            f"FP {s['fp'] or 0:.2f}") if s["n"] else "aucun trade"
             print(f"  {st.nom:<24} entr. {f(a)} | VALID {f(b)}")
+    # ---- variantes de la stratégie « Gap sur résultats »
+    from strategie import Gap
+    print("\n" + "=" * 100 + "\nGAP SUR RÉSULTATS : variantes (taille du bond, sortie, filtre de tendance)\n" + "=" * 100)
+    variantes_gap = {
+        "gap 5 %, sortie MM10, 20 j": Gap(0.05, 3, 20, True, False), "gap 5 %, tenue 20 j": Gap(0.05, 3, 20, False, False),
+        "gap 5 %, tenue 10 j": Gap(0.05, 3, 10, False, False), "gap 8 %, sortie MM10, 20 j": Gap(0.08, 3, 20, True, False),
+        "gap 5 %, sortie MM10, tendance": Gap(0.05, 3, 20, True, True), "gap 3 %, vol ×2, sortie MM10": Gap(0.03, 2, 20, True, False),
+    }
+    resultats["gap"] = {}
+    for m, idx in sorted(indices.items()):
+        tks = [t for t, v in univers.items() if v["marche"] == m and t in data]
+        if len(tks) < 20:
+            continue
+        acc = {k: [] for k in variantes_gap}
+        for t in tks:
+            base = ajouter_indicateurs(data[t])
+            for k, st in variantes_gap.items():
+                acc[k] += backtest(st.signaux(base.copy()), st)
+        print(f"\n--- {m} ({len(tks)} actions) ---")
+        resultats["gap"][m] = {}
+        for k in variantes_gap:
+            tr = [x["rendement"] for x in acc[k] if x["date"] < DEBUT_VALID]
+            va = [x["rendement"] for x in acc[k] if x["date"] >= DEBUT_VALID]
+            a, b = stats_trades(tr), stats_trades(va)
+            resultats["gap"][m][k] = {"train": a, "valid": b}
+            f = lambda s: (f"{s['n']:5d} trades {s['reussite'] * 100:3.0f} % gagnants {s['moy'] * 100:+.2f} %/trade "
+                           f"FP {s['fp'] or 0:.2f}") if s["n"] else "aucun trade"
+            print(f"  {k:<32} entr. {f(a)} | VALID {f(b)}")
     resultats["date"] = time.strftime("%Y-%m-%d")
 
     print("\n--- Tous marchés confondus (validation 2019 → aujourd'hui) ---")

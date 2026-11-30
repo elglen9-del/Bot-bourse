@@ -118,6 +118,15 @@ def sp500() -> dict:
         return dict(US_SECOURS)
 
 
+def sp400() -> dict:
+    """Valeurs moyennes américaines (S&P MidCap 400), ex. Abercrombie & Fitch."""
+    try:
+        return _wiki_table("https://en.wikipedia.org/wiki/List_of_S%26P_400_companies", "Symbol", "Security")
+    except Exception as e:  # noqa: BLE001
+        print(f"  ! Liste S&P 400 indisponible ({e})")
+        return {"ANF": "Abercrombie & Fitch"}
+
+
 def nasdaq100() -> dict:
     try:
         return _wiki_table("https://en.wikipedia.org/wiki/Nasdaq-100", "Ticker", "Company")
@@ -138,6 +147,7 @@ def construire_univers(marches: list[str]) -> dict[str, dict]:
             univers[tk] = {"nom": nom, "marche": "Paris"}
     if "us" in marches:
         us = sp500()
+        us.update({k: v for k, v in sp400().items() if k not in us})
         us.update({k: v for k, v in nasdaq100().items() if k not in us})
         for tk, nom in us.items():
             univers[tk] = {"nom": nom, "marche": "US"}

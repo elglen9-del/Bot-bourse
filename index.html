@@ -194,7 +194,7 @@ details.plus summary::-webkit-details-marker{display:none}
 <div class="chips" id="chips"></div>
 
 <section class="vue on" id="v-signaux">
-  <div class="seg" id="seg-v"><button data-v="opp" class="on">Opportunités</button><button data-v="surv">À surveiller</button><button data-v="eviter">À éviter</button></div>
+  <div class="seg" id="seg-v"><button data-v="opp" class="on">Opportunités</button><button data-v="surv">Surveiller</button><button data-v="eviter">Éviter</button><button data-v="radar">Radar</button></div>
   <div class="mini" id="mini-m"><button data-v="tous" class="on">Tous</button><button data-v="Paris">Paris</button><button data-v="US">US</button></div>
   <div id="liste"></div>
 </section>
@@ -287,7 +287,7 @@ function tout(){
     + `<button id="f-saines" class="${sainesSeules?"on":""}" style="margin-left:auto">Santé A-B</button>`;
   $("#f-saines").onclick = e => { e.stopPropagation(); sainesSeules = !sainesSeules; ecrire("saines", sainesSeules); tout(); };
   const A = actives(), n = k => A.filter(o=>GR[k].includes(o.verdict_code)).length;
-  document.querySelectorAll("#seg-v button").forEach(b => b.textContent = {opp:"Opportunités",surv:"À surveiller",eviter:"À éviter"}[b.dataset.v] + ` ${n(b.dataset.v)}`);
+  document.querySelectorAll("#seg-v button").forEach(b => { if (b.dataset.v !== "radar") b.textContent = {opp:"Opportunités",surv:"Surveiller",eviter:"Éviter"}[b.dataset.v] + ` ${n(b.dataset.v)}`; });
   const nouv = Object.values(D.fil||{}).flat().filter(a=>a.nouveau).length;
   $("#bdg-actus").style.display = nouv ? "" : "none"; $("#bdg-actus").textContent = nouv;
   signaux(); vuePositions(); strategies(); actus(); infos();
@@ -313,7 +313,26 @@ function noteSante(o){
 }
 let sainesSeules = lire("saines", false);
 function brancher(el){ el.querySelectorAll(".carte").forEach(b => b.onclick = () => ouvrir(b.dataset.id)); }
+function carteRadar(r){
+  const sig = D.opportunites.find(o=>o.ticker===r.ticker), nws = (r.news||[])[0];
+  const gap = r.gap_max >= 0.05 && (r.vol_max||0) >= 3 ? `<span class="pill" style="background:var(--good-bg);color:var(--good)">Gap ${pct(r.gap_max,0)} · volume ×${num(r.vol_max,0)}</span>` : "";
+  return `<button class="carte" data-id="${esc(sig ? sig.id : "t:"+r.ticker)}">
+    <div class="c1"><div class="nm">${esc(r.nom)}</div><div class="tk">${r.ticker} · ${r.marche}${sig?` · <span class="strat-tag">${esc(nomStrat(sig.strategie))}</span>`:""}</div>
+      <div class="lig">${gap}${r.etiquette?`<span class="pill n-${r.etiquette}">${NEWS[r.etiquette]}</span>`:""}${sig?`<span class="pill v-${sig.verdict_code}">${VC[sig.verdict_code]}</span>`:""}</div>
+      ${nws?`<div class="tk" style="margin-top:5px;white-space:normal">${esc(nws.titre)} · ${esc(nws.source)}</div>`:""}</div>
+    <div class="c2"><div class="px ${r.var_5j>=0?"pos":"neg"}" style="font-size:17px">${pct(r.var_5j)}</div><div class="tk">sur 5 jours</div>
+      <div class="${r.var_jour>=0?"pos":"neg"}" style="font-size:13px">${pct(r.var_jour)} auj.</div></div></button>`;
+}
+function vueRadar(){
+  const R = D.radar || {hausses:[], baisses:[]}, f = r => etat.m==="tous" || r.marche===etat.m;
+  const H = R.hausses.filter(f), B = R.baisses.filter(f);
+  $("#liste").innerHTML = `<p class="p">Les plus forts mouvements des 5 dernières séances parmi toutes les actions suivies par le bot, avec la news qui les explique. Un gap sur fort volume (souvent des résultats) peut déclencher la stratégie « Gap sur résultats » le lendemain.</p>
+    <div class="entete"><h3>Plus fortes hausses</h3></div>${H.map(carteRadar).join("") || `<p class="p">Aucune.</p>`}
+    <div class="entete" style="margin-top:14px"><h3>Plus fortes baisses</h3></div>${B.map(carteRadar).join("") || `<p class="p">Aucune.</p>`}`;
+  brancher($("#liste"));
+}
 function signaux(){
+  if (etat.v === "radar") return vueRadar();
   const L = actives().filter(o => GR[etat.v].includes(o.verdict_code) && (etat.m==="tous"||o.marche===etat.m)
     && (!sainesSeules || ["A","B"].includes(o.fondamentaux?.sante?.note)));
   const off = stratsOff.length ? `<p class="p">${stratsOff.length} stratégie(s) masquée(s) dans l'onglet Stratégies.</p>` : "";

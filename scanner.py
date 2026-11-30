@@ -285,7 +285,7 @@ def preparer(args) -> dict:
             ctx_marches[m] = {"indice": fd.NOMS_INDICES[idx], **fd.contexte_indice(donnees[idx])}
 
     print("3/3 Analyse technique (toutes stratégies)…")
-    candidats, trades, prix = [], {}, {}
+    candidats, trades, prix, radar = [], {}, {}, []
     regimes = {}
     for m, idx in fd.INDICES.items():
         if idx in donnees:
@@ -310,6 +310,24 @@ def preparer(args) -> dict:
                         str(d.index[-1].date()), round(float(d["Close"].iloc[-5:].mean()), 4)]
         except Exception:  # noqa: BLE001
             pass
+        try:  # radar : mouvements des 5 dernières séances
+            d = df.dropna(subset=["Close", "Open"]).iloc[-30:]
+            if len(d) >= 21:
+                prev = d["Close"].shift(1)
+                vm = d["Volume"].iloc[-25:-5].mean() if len(d) >= 25 else d["Volume"].iloc[:-5].mean()
+                cinq = d.iloc[-5:]
+                valeur = float((d["Close"] * d["Volume"]).iloc[-20:].mean())
+                radar.append({
+                    "ticker": tk, "nom": info["nom"], "marche": info["marche"],
+                    "cours": round(float(d["Close"].iloc[-1]), 4),
+                    "var_jour": float(d["Close"].iloc[-1] / d["Close"].iloc[-2] - 1),
+                    "var_5j": float(d["Close"].iloc[-1] / d["Close"].iloc[-6] - 1),
+                    "gap_max": float((cinq["Open"] / prev.iloc[-5:] - 1).max()),
+                    "vol_max": float(cinq["Volume"].max() / vm) if vm else None,
+                    "liquide": valeur >= 5e6,
+                })
+        except Exception:  # noqa: BLE001
+            pass
         rs = None
         idx = fd.INDICES.get(info["marche"])
         if fiches and idx in donnees:
@@ -321,11 +339,15 @@ def preparer(args) -> dict:
             candidats.append(fiche)
     print(f"    {len(candidats)} signaux sur {len({f['ticker'] for f in candidats})} actions ({round(time.time() - debut)} s)")
 
+    liq = [r for r in radar if r["liquide"] and r["var_5j"] == r["var_5j"]]
+    hausses = sorted(liq, key=lambda r: -r["var_5j"])[:20]
+    baisses = sorted(liq, key=lambda r: r["var_5j"])[:12]
     journal = jr.charger(None if args.demo else os.environ.get("APP_URL"))
     jr.mettre_a_jour(journal, donnees)
     return {
         "candidats": candidats, "ctx": ctx_marches, "global": stats_globales(trades),
-        "strategies": classement(trades, charger_validation()), "prix": prix, "journal": journal, "donnees": donnees,
+        "strategies": classement(trades, charger_validation()), "prix": prix,
+        "radar": {"hausses": hausses, "baisses": baisses}, "journal": journal, "donnees": donnees,
         "nb_analysees": len(donnees) - len(indices), "scan_le": datetime.now(),
     }
 
@@ -360,9 +382,30 @@ def publier(etat: dict, args) -> Path:
         return f, fond, arts
 
     uniques = list({f["ticker"]: f for f in candidats}.values())   # une seule recherche par action
+    deja = {f["ticker"] for f in uniques}
+    radar = copy.deepcopy(etat.get("radar", {"hausses": [], "baisses": []}))
+    radar_tk = [r for r in radar["hausses"] + radar["baisses"] if r["ticker"] not in deja]
+
+    def news_seules(r):
+        if args.sans_news:
+            return r["ticker"], []
+        if args.demo:
+            return r["ticker"], news_demo(r["ticker"], r["nom"], rng)
+        try:
+            return r["ticker"], nw.news_action(r["ticker"], r["nom"], r["marche"], flux.get(r["marche"]))
+        except Exception:  # noqa: BLE001
+            return r["ticker"], []
     with ThreadPoolExecutor(1 if args.demo else 8) as ex:
         par_ticker = {f["ticker"]: (fond, arts) for f, fond, arts in ex.map(enrichir, uniques)}
     enrichis = [(f, *par_ticker[f["ticker"]]) for f in candidats]
+    with ThreadPoolExecutor(1 if args.demo else 8) as ex:
+        news_radar = dict(ex.map(news_seules, radar_tk))
+    for r in radar["hausses"] + radar["baisses"]:
+        arts = par_ticker.get(r["ticker"], (None, []))[1] or news_radar.get(r["ticker"], [])
+        if arts:
+            s_r = nw.synthese(arts)
+            r["news"] = [dict(a) for a in arts[:3]]
+            r["etiquette"] = s_r["etiquette"]
     if not args.sans_news:
         if args.demo:
             fil = {m: news_demo("", n, rng) for m, n in (("Paris", "Le CAC 40"), ("US", "Wall Street"))
@@ -418,7 +461,7 @@ def publier(etat: dict, args) -> Path:
     payload = {
         "opportunites": resultats, "global": etat["global"], "marches": etat["ctx"], "fil": fil,
         "poids": score.POIDS, "sources": sources, "strategies": strategies, "prix": etat["prix"],
-        "devises": DEVISES,
+        "devises": DEVISES, "radar": radar,
         "journal": [e for e in journal if e["statut"] in ("en_attente", "en_cours")][-60:]
                    + [e for e in journal if e["statut"] not in ("en_attente", "en_cours")][-40:],
         "meta": {
