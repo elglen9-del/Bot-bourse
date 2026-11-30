@@ -421,7 +421,8 @@ function strategies(){
     const nbSig = D.opportunites.filter(o=>o.strategie===s.id && GR.opp.includes(o.verdict_code)).length;
     return `<div class="st-c">
       <div class="st-h"><div><h4>${esc(s.nom)}</h4><div class="tk">${esc(s.style)} · jusqu'à ${s.duree_max} séances · ${nbSig} opportunité(s) aujourd'hui</div>
-        ${(s.recommandee||[]).map(m=>`<span class="reco">Recommandée · ${m==="Paris"?"Paris":"US"}</span> `).join("")}</div>
+        ${(s.recommandee||[]).map(m=>`<span class="reco">Recommandée · ${m==="Paris"?"Paris":"US"}</span> `).join("")}
+      ${Object.entries(s.marches||{}).filter(([m,st])=>st.n>=30&&st.rendement_moyen<=0).map(([m])=>`<span class="reco" style="background:var(--critical-bg);color:var(--critical)">Non rentable · ${m}</span> `).join("")}</div>
         <label class="inter"><input type="checkbox" data-s="${s.id}" ${on?"checked":""}><span></span></label></div>
       <p class="p" style="margin:8px 0 0">${esc(s.court)}</p>
       <div class="sous">Backtest sur 3 ans, frais déduits</div>
@@ -434,6 +435,7 @@ function strategies(){
   const lj = e => `<div class="jr"><span>${esc(e.nom)} <span class="tk">${esc(nomStrat(e.strategie))} · ${dateFr(e.date_signal)}</span></span><span class="${(e.rendement||0)>=0?"pos":"neg"}">${e.statut==="en_attente"?"achat demain":pct(e.rendement)}${["objectif","stop","temps"].includes(e.statut)?` · ${{objectif:"objectif",stop:"stop",temps:"durée max"}[e.statut]}`:""}</span></div>`;
   $("#v-strategies").innerHTML = `
     <div class="bloc" style="margin-top:4px"><h3>Comment je les classe</h3>
+      ${Object.values(D.strategies||{}).every(s=>!(s.recommandee||[]).length)?`<p class="p" style="color:var(--critical);font-weight:600">Aucune stratégie n'est rentable après frais sur 3 ans pour l'instant : leurs signaux sont affichés à titre indicatif et ne sont jamais classés « Opportunité forte ».</p>`:""}
       <p class="p" style="margin:0">Chaque stratégie est rejouée sur 3 ans de cours de chaque marché, frais de ${num((D.global?.frais||0.003)*100,1)} % déduits par trade. Est recommandée, par marché, celle qui rapporte le plus <b>par jour d'immobilisation</b> parmi celles qui ont au moins 30 trades et un gain moyen positif. Le <b>suivi réel</b> mesure ensuite ce que deviennent les vrais signaux : c'est lui qui tranche avec le temps. Désactive une stratégie pour masquer ses signaux dans l'app.</p></div>
     <div style="margin-top:12px">${cartes}</div>
     ${enCours.length?`<div class="bloc"><h3>Signaux suivis en réel · en cours</h3>${enCours.slice().reverse().map(lj).join("")}</div>`:""}

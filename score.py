@@ -60,7 +60,9 @@ def _news(s: dict | None, f: dict | None) -> float:
     return c01(base)
 
 
-def calculer(fiche: dict, ctx: dict | None, rs: float | None, fond: dict | None, synth: dict | None) -> None:
+def calculer(fiche: dict, ctx: dict | None, rs: float | None, fond: dict | None, synth: dict | None,
+             edge: dict | None = None) -> None:
+    """edge : statistiques de backtest de la stratégie sur le marché de l'action."""
     """Complète la fiche avec score, détail, verdict et alertes supplémentaires."""
     tp = fiche["technique_parts"]
     parts = {"Technique": sum(v * p for v, p in tp.values()) / max(sum(p for _, p in tp.values()), 1)}
@@ -96,12 +98,18 @@ def calculer(fiche: dict, ctx: dict | None, rs: float | None, fond: dict | None,
     if fond and fond.get("objectif_analystes") and fond["objectif_analystes"] < fiche["cours"]:
         al.append("Cours déjà au-dessus de l'objectif moyen des analystes")
 
+    perdante = bool(edge and edge.get("n", 0) >= 30 and (edge.get("rendement_moyen") or 0) <= 0)
+    fiche["strategie_perdante"] = perdante
+    if perdante and fiche["statut"] != "aucun":
+        al.insert(0, f"Stratégie non rentable sur ce marché : {edge['rendement_moyen'] * 100:+.2f} % par trade "
+                     f"en moyenne après frais sur 3 ans ({edge['n']} trades). Signal à prendre avec prudence.")
+
     # ---- verdict
     if synth and synth["grave"]:
         v, code = "Éviter : baisse liée à une mauvaise nouvelle", "eviter"
     elif j_res is not None and 0 <= j_res <= RESULTATS_BLOQUANTS:
         v, code = "Attendre la publication des résultats", "attendre"
-    elif fiche["statut"] == "confirme" and fiche["score"] >= 65:
+    elif fiche["statut"] == "confirme" and fiche["score"] >= 65 and not perdante:
         v, code = "Opportunité forte", "forte"
     elif fiche["statut"] == "confirme":
         v, code = "Opportunité", "opportunite"

@@ -330,7 +330,8 @@ def publier(etat: dict, args) -> Path:
             if synth:
                 synth["nb_nouveaux"] = sum(a.get("nouveau", False) for a in arts)
             f["fondamentaux"], f["news"], f["news_synthese"] = fond, [dict(a) for a in arts[:12]], synth
-            score.calculer(f, etat["ctx"].get(f["marche"]), f.pop("_rs", None), fond, synth)
+            edge = etat["strategies"].get(f["strategie"], {}).get("marches", {}).get(f["marche"])
+            score.calculer(f, etat["ctx"].get(f["marche"]), f.pop("_rs", None), fond, synth, edge)
             resultats.append(f)
         except Exception as e:  # noqa: BLE001
             print(f"  ! {f['ticker']} ignoré au calcul du score : {type(e).__name__}: {e}")
