@@ -288,7 +288,8 @@ def main():
     # ---- swing : variantes améliorées
     print("\n" + "=" * 100 + "\nSWING (trades de quelques jours, frais 0,3 % aller-retour)\n" + "=" * 100)
     variantes = ["rebond", "rsi2_10", "rsi2_10_regime", "rsi2_5_regime", "rsi2_5_regime_stop",
-                 "rsi2_5_regime_mom", "rsi2_5_regime_mom_court", "rsi2_10_regime_mom", "rsi2_5_regime_mom_fraisx2"]
+                 "rsi2_5_regime_mom", "rsi2_5_regime_mom_stop", "rsi2_5_regime_mom_court", "rsi2_10_regime_mom",
+                 "rsi2_5_regime_mom_fraisx2"]
     for m, idx in sorted(indices.items()):
         tks = [t for t, v in univers.items() if v["marche"] == m and t in data]
         if len(tks) < 25 or idx not in data:
