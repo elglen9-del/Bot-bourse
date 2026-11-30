@@ -180,49 +180,124 @@ details.plus summary::-webkit-details-marker{display:none}
 .pq li{margin-bottom:3px}
 .jr{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--grid);font-size:13px}
 .jr:last-child{border-bottom:0}
+
+/* ---------- refonte UX ---------- */
+:root{--nuit:#163d66;--nuit-2:#1d4b7a;--sur-nuit:#ffffff;--sur-nuit-2:rgba(255,255,255,.72);--vert-nuit:#86e3a6;--rouge-nuit:#ffa3a3;--rond:ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root{--nuit:#14314f;--nuit-2:#1b4066}}
+h1,h2,.b-titre,.gros,.ix-v,.tiles .v{font-family:var(--rond)}
+h1{font-size:30px;letter-spacing:-.01em}
+.bloc h3,.entete h3,.sous{text-transform:none;letter-spacing:0;font-size:15px;color:var(--text-primary);font-weight:650}
+.sous{font-size:13px;color:var(--text-secondary);font-weight:600;margin:14px 0 4px}
+.titre-l{font-size:17px;font-weight:700;margin:18px 2px 8px;font-family:var(--rond)}
+.p.note{font-size:12.5px;text-align:center;margin-top:10px}
+.brief{background:var(--nuit);color:var(--sur-nuit);border-radius:20px;padding:16px 16px 12px;margin:2px 0 14px}
+.b-titre{font-size:23px;line-height:1.2;font-weight:700;margin:0 0 6px}
+.b-sous{color:var(--sur-nuit-2);font-size:14px;margin:0 0 8px}
+.b-ligne{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;padding:11px 0;border-top:1px solid rgba(255,255,255,.14);color:var(--sur-nuit);text-align:left;font-size:14.5px}
+.b-ligne span:first-child{color:var(--sur-nuit-2)}
+.b-ligne b{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.pos-c2{color:var(--vert-nuit)}.neg-c2{color:var(--rouge-nuit)}
+.b-al{background:var(--rouge-nuit);color:#3a0b0b;border-radius:999px;padding:1px 7px;font-size:11.5px;margin-left:4px}
+.b-ixs{display:flex;gap:6px 14px;flex-wrap:wrap;padding-top:10px;border-top:1px solid rgba(255,255,255,.14);font-size:12.5px;color:var(--sur-nuit-2)}
+.b-ix b{font-variant-numeric:tabular-nums}
+.seg button{font-size:13.5px}
+.seg .cpt{display:inline-block;min-width:18px;padding:0 5px;border-radius:999px;background:var(--surface-2);font-size:11.5px;font-weight:700;color:var(--text-secondary)}
+.seg button.on .cpt{background:var(--accent);color:#fff}
+.filtres{display:flex;align-items:center;gap:8px;margin:0 -16px 10px;padding:0 16px}
+.chips-f{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:1;padding:2px 0}
+.chips-f::-webkit-scrollbar{display:none}
+.chip-f{flex:none;padding:7px 12px;border-radius:999px;background:var(--surface-1);border:1px solid var(--border);font-size:13px;color:var(--text-secondary);min-height:34px}
+.chip-f.on{background:var(--text-primary);border-color:var(--text-primary);color:var(--bg)}
+.tri{flex:none;font-size:12px;color:var(--text-muted);display:flex;flex-direction:column;align-items:flex-end;line-height:1.1}
+.tri select{font:inherit;font-size:13px;font-weight:600;color:var(--accent);background:none;border:0;padding:2px 0;-webkit-appearance:none;appearance:none;text-align:right}
+.carte{align-items:flex-start;padding:13px 13px 12px;border-radius:16px}
+.carte .score{margin-top:2px}
+.strat-l{font-size:12.5px;color:var(--accent);font-weight:600;margin-top:1px}
+.strat-l .tk{color:var(--text-muted);font-weight:400;margin-left:4px}
+.raison{font-size:13px;color:var(--text-secondary);margin-top:4px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.c2 .var{font-size:13px;font-variant-numeric:tabular-nums}
+.c2 .gros{font-size:18px;font-weight:700}
+.etoile-mini{color:var(--warning);font-size:13px}
+.indices{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:2px -16px 12px;padding:0 16px}
+.indices::-webkit-scrollbar{display:none}
+.ix{flex:none;min-width:118px;background:var(--surface-1);border:1px solid var(--border);border-radius:14px;padding:10px 12px}
+.ix-n{font-size:12.5px;color:var(--text-secondary)}.ix-v{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.install{display:none;align-items:flex-start;justify-content:space-between;gap:10px}
+.install b{display:block}
+.fermer-x{color:var(--text-muted);font-size:15px;padding:2px 4px;min-width:30px;min-height:30px}
+.lien{color:var(--accent);font-weight:600;margin-top:8px;font-size:14px}
+.meta{font-size:13px;color:var(--text-secondary);margin-top:3px}
+.verdict{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;font-size:15px}
+.verdict .score{width:38px;height:38px}.verdict .score svg{width:38px;height:38px}
+.nav{display:grid;grid-template-columns:auto 1fr auto;gap:8px}
+.mini-tete{opacity:0;transform:translateY(4px);transition:opacity .18s,transform .18s;display:flex;flex-direction:column;align-items:center;font-size:13px;line-height:1.2;min-width:0}
+.mini-tete b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.mini-tete span{font-variant-numeric:tabular-nums;font-size:12px}
+.mini-tete.on{opacity:1;transform:none}
+.fc{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+.barre-action{position:sticky;bottom:0;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:var(--bar);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-top:1px solid var(--border);margin-top:-86px}
+.barre-action .btn{margin:0}
+details.pli>summary{list-style:none;cursor:pointer;font-weight:650;font-size:15px;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:28px}
+details.pli>summary::-webkit-details-marker{display:none}
+details.pli>summary::after{content:"";width:8px;height:8px;border-right:2px solid var(--text-muted);border-bottom:2px solid var(--text-muted);transform:rotate(45deg);margin:-4px 4px 0 auto;transition:transform .2s}
+details.pli[open]>summary::after{transform:rotate(-135deg);margin-top:4px}
+details.pli[open]>summary{margin-bottom:10px}
+details.pli>summary .tk{margin-left:auto}
+.squelette{height:86px;border-radius:16px;margin-bottom:9px;background:linear-gradient(90deg,var(--surface-1),var(--surface-2),var(--surface-1));background-size:200% 100%;animation:sq 1.3s ease-in-out infinite}
+@keyframes sq{to{background-position:-200% 0}}
+.ptr{position:fixed;top:calc(env(safe-area-inset-top) + 6px);left:50%;z-index:30;width:34px;height:34px;margin-left:-17px;border-radius:50%;background:var(--surface-1);box-shadow:0 2px 10px rgba(0,0,0,.15);display:grid;place-items:center;transform:translateY(-60px);color:var(--accent)}
+.ptr svg{width:18px;height:18px}
+.ptr.tourne svg{animation:t .9s linear infinite}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<div class="top">
+<div class="ptr" id="ptr" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></div>
+<header class="top">
   <div class="top-row">
-    <div><h1 id="titre">Signaux</h1><div class="maj" id="maj">Chargement…</div></div>
-    <button class="rond" id="rafr" aria-label="Rafraîchir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
+    <div><h1 id="titre">Aujourd'hui</h1><div class="maj" id="maj">Chargement…</div></div>
+    <button class="rond" id="rafr" aria-label="Rafraîchir les données"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
   </div>
-</div>
-<div class="hors" id="hors">Hors ligne : dernières données connues</div>
-<div class="install" id="install"><b>Installer l'app</b>Dans Safari, touche <b style="display:inline">Partager</b> puis <b style="display:inline">« Sur l'écran d'accueil »</b>.</div>
-<div class="chips" id="chips"></div>
+</header>
+<div class="hors" id="hors">Hors ligne : affichage des dernières données reçues</div>
+<div class="install" id="install"><div><b>Installer l'app</b>Dans Safari : Partager, puis « Sur l'écran d'accueil ».</div><button class="fermer-x" id="install-x" aria-label="Masquer">✕</button></div>
 
 <section class="vue on" id="v-signaux">
-  <div class="seg" id="seg-v"><button data-v="opp" class="on">Opportunités</button><button data-v="surv">Surveiller</button><button data-v="eviter">Éviter</button><button data-v="radar">Radar</button></div>
-  <div class="mini" id="mini-m"><button data-v="tous" class="on">Tous</button><button data-v="Paris">Paris</button><button data-v="US">US</button></div>
-  <div id="liste"></div>
+  <div class="brief" id="brief"></div>
+  <div class="seg" id="seg-v" role="tablist"><button data-v="opp" class="on">Opportunités</button><button data-v="surv">À surveiller</button><button data-v="eviter">À éviter</button></div>
+  <div class="filtres" id="filtres"></div>
+  <div id="liste"><div class="squelette"></div><div class="squelette"></div><div class="squelette"></div></div>
+</section>
+<section class="vue" id="v-marches">
+  <div class="indices" id="indices"></div>
+  <div class="seg" id="seg-mk"><button data-v="radar" class="on">Radar 5 jours</button><button data-v="actus">Actualités</button></div>
+  <div class="filtres" id="filtres-mk"></div>
+  <div id="liste-mk"></div>
 </section>
 <section class="vue" id="v-positions">
   <div class="seg" id="seg-p"><button data-v="positions" class="on">Mes positions</button><button data-v="suivies">Suivies</button></div>
   <div id="liste-pos"></div>
 </section>
 <section class="vue" id="v-strategies"></section>
-<section class="vue" id="v-actus">
-  <div class="seg" id="seg-a"></div>
-  <ul class="nl bloc" id="liste-actus" style="margin-top:0"></ul>
-</section>
 <section class="vue" id="v-infos"></section>
 
 <nav class="tabbar" id="tabbar">
-  <button data-t="signaux" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-5 4 4 8-9"/><path d="M15 7h5v5"/></svg>Signaux</button>
+  <button data-t="signaux" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>Aujourd'hui<span class="bdg" id="bdg-opp" style="display:none"></span></button>
+  <button data-t="marches"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-5 4 4 8-9"/><path d="M15 7h5v5"/></svg>Marchés<span class="bdg" id="bdg-actus" style="display:none"></span></button>
   <button data-t="positions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/></svg>Positions<span class="bdg" id="bdg-pos" style="display:none"></span></button>
   <button data-t="strategies"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Stratégies</button>
-  <button data-t="actus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h10M7 17h6"/></svg>Actus<span class="bdg" id="bdg-actus" style="display:none"></span></button>
-  <button data-t="infos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>Infos</button>
+  <button data-t="infos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Réglages</button>
 </nav>
 
 <div class="fiche" id="fiche" aria-hidden="true">
   <div class="nav">
     <button class="ret" id="retour"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Retour</button>
-    <button class="etoile" id="etoile" aria-label="Suivre"></button>
+    <div class="mini-tete" id="mini-tete"></div>
+    <button class="etoile" id="etoile" aria-label="Suivre cette action"></button>
   </div>
   <div class="fc" id="fc"></div>
+  <div class="barre-action" id="barre-action"></div>
 </div>
 
 <div class="feuille-fond" id="fond"></div>
@@ -245,10 +320,12 @@ const VC = {forte:"Opportunité forte",opportunite:"Opportunité",surveiller:"À
 const VS = {forte:"good",opportunite:"good",surveiller:"warning",attendre:"warning",eviter:"critical",neutre:"neutral"};
 const GR = {opp:["forte","opportunite"],surv:["surveiller","attendre"],eviter:["eviter"]};
 const cons = c => c==null?"–":c<=1.6?"Achat fort":c<=2.4?"Achat":c<=3.2?"Conserver":c<=4?"Vente":"Vente forte";
-const etat = {tab:"signaux", v:"opp", m:"tous", p:"positions", actu:null, sel:null};
+const etat = {tab:"signaux", v:"opp", m:"tous", mm:"tous", mk:"radar", p:"positions", actu:null, sel:null, tri:"score"};
 const lire = (k,d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const ecrire = (k,v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 let favoris = lire("favoris", []);
+etat.tri = lire("tri", "score");
+const TRIS = {score:"Score", var:"Variation du jour", potentiel:"Potentiel"};
 let stratsOff = lire("strats_off", []);
 let positions = lire("positions", []);
 let clotures = lire("clotures", []);
@@ -280,31 +357,64 @@ function majTexte(){
 /* ------------------------------------------------------------------ rendu */
 function tout(){
   majTexte();
-  $("#chips").innerHTML = Object.values(D.marches||{}).map(c=>`<div class="chip">${c.indice} <b class="${c.var_jour>=0?"pos":"neg"}">${pct(c.var_jour)}</b> · tendance ${c.regime}</div>`).join("");
-  const ms = [...new Set(D.opportunites.map(o=>o.marche))];
-  if (!["tous",...ms].includes(etat.m)) etat.m = "tous";
-  $("#mini-m").innerHTML = ["tous",...ms].map(m=>`<button data-v="${m}" class="${etat.m===m?"on":""}">${m==="tous"?"Tous":m}</button>`).join("")
-    + `<button id="f-saines" class="${sainesSeules?"on":""}" style="margin-left:auto">Santé A-B</button>`;
-  $("#f-saines").onclick = e => { e.stopPropagation(); sainesSeules = !sainesSeules; ecrire("saines", sainesSeules); tout(); };
   const A = actives(), n = k => A.filter(o=>GR[k].includes(o.verdict_code)).length;
-  document.querySelectorAll("#seg-v button").forEach(b => { if (b.dataset.v !== "radar") b.textContent = {opp:"Opportunités",surv:"Surveiller",eviter:"Éviter"}[b.dataset.v] + ` ${n(b.dataset.v)}`; });
+  document.querySelectorAll("#seg-v button").forEach(b => b.innerHTML = {opp:"Opportunités",surv:"À surveiller",eviter:"À éviter"}[b.dataset.v] + ` <span class="cpt">${n(b.dataset.v)}</span>`);
+  const nOpp = n("opp"); $("#bdg-opp").style.display = nOpp ? "" : "none"; $("#bdg-opp").textContent = nOpp;
   const nouv = Object.values(D.fil||{}).flat().filter(a=>a.nouveau).length;
   $("#bdg-actus").style.display = nouv ? "" : "none"; $("#bdg-actus").textContent = nouv;
-  signaux(); vuePositions(); strategies(); actus(); infos();
+  brief(); filtres(); signaux(); marches(); vuePositions(); strategies(); infos();
   if (etat.sel) ouvrir(etat.sel, true);
+}
+function brief(){
+  const A = actives(), opp = A.filter(o=>GR.opp.includes(o.verdict_code)), forte = opp.filter(o=>o.verdict_code==="forte");
+  let pnl = {}, alertes = 0;
+  positions.forEach(p => { const e = etatPosition(p); pnl[p.marche] = (pnl[p.marche]||0) + e.pnl; if (e.al.length) alertes++; });
+  const nouv = D.meta.nb_nouvelles || 0, top = (D.radar?.hausses||[])[0];
+  const phrase = opp.length ? `${opp.length} opportunité${opp.length>1?"s":""} validée${opp.length>1?"s":""} aujourd'hui${forte.length?`, dont ${forte.length} forte${forte.length>1?"s":""}`:""}`
+                            : "Pas d'opportunité validée aujourd'hui";
+  const lignes = [];
+  if (positions.length) lignes.push(`<button class="b-ligne" data-go="positions"><span>Mes positions</span><b>${Object.entries(pnl).map(([m,v])=>`<span class="${v>=0?"pos-c2":"neg-c2"}">${argent(v,m)}</span>`).join(" ")}${alertes?` <span class="b-al">${alertes} alerte${alertes>1?"s":""}</span>`:""}</b></button>`);
+  if (top) lignes.push(`<button class="b-ligne" data-go="marches"><span>Hausse de la semaine</span><b>${esc(top.nom)} ${pct(top.var_5j,0)}</b></button>`);
+  if (nouv) lignes.push(`<button class="b-ligne" data-go="marches" data-mk="actus"><span>Nouvelles news</span><b>${nouv} article${nouv>1?"s":""}</b></button>`);
+  const indices = Object.values(D.marches||{}).map(c=>`<span class="b-ix">${c.indice} <b class="${c.var_jour>=0?"pos-c2":"neg-c2"}">${pct(c.var_jour)}</b></span>`).join("");
+  $("#brief").innerHTML = `<p class="b-titre">${phrase}</p>
+    ${!opp.length?`<p class="b-sous">Les stratégies validées ne donnent que quelques signaux par semaine. Jette un œil au radar ou aux actions à surveiller.</p>`:""}
+    ${lignes.join("")}<div class="b-ixs">${indices}</div>`;
+  $("#brief").querySelectorAll("[data-go]").forEach(b => b.onclick = () => { if (b.dataset.mk) { etat.mk = b.dataset.mk; } allerA(b.dataset.go); marches(); });
+}
+function chipsMarches(courant, cle){
+  const ms = [...new Set([...D.opportunites.map(o=>o.marche), ...Object.keys(D.marches||{})])];
+  if (!["tous",...ms].includes(courant)) etat[cle] = "tous";
+  return ["tous",...ms].map(m=>`<button data-m="${m}" class="chip-f ${etat[cle]===m?"on":""}">${m==="tous"?"Tous les marchés":m}</button>`).join("");
+}
+function filtres(){
+  $("#filtres").innerHTML = `<div class="chips-f">${chipsMarches(etat.m,"m")}
+      <button id="f-saines" class="chip-f ${sainesSeules?"on":""}" aria-pressed="${sainesSeules}">Entreprises saines</button></div>
+    <label class="tri">Trier par <select id="f-tri">${Object.entries(TRIS).map(([k,v])=>`<option value="${k}" ${etat.tri===k?"selected":""}>${v}</option>`).join("")}</select></label>`;
+  $("#filtres").querySelectorAll("[data-m]").forEach(b => b.onclick = () => { etat.m = b.dataset.m; filtres(); signaux(); });
+  $("#f-saines").onclick = () => { sainesSeules = !sainesSeules; ecrire("saines", sainesSeules); filtres(); signaux(); };
+  $("#f-tri").onchange = e => { etat.tri = e.target.value; ecrire("tri", etat.tri); signaux(); };
+  $("#filtres").querySelectorAll(".chip-f.on").forEach(c => c.scrollIntoView({inline:"nearest", block:"nearest"}));
 }
 function anneau(s){
   const c = 2*Math.PI*17, col = s>=65?"var(--good)":s>=45?"var(--accent)":"var(--text-muted)";
-  return `<div class="score"><svg viewBox="0 0 42 42"><circle cx="21" cy="21" r="17" fill="none" stroke="var(--surface-2)" stroke-width="4"/><circle cx="21" cy="21" r="17" fill="none" stroke="${col}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${c*s/100} ${c}"/></svg><span>${s}</span></div>`;
+  return `<div class="score" aria-label="Score ${s} sur 100"><svg viewBox="0 0 42 42"><circle cx="21" cy="21" r="17" fill="none" stroke="var(--surface-2)" stroke-width="4"/><circle cx="21" cy="21" r="17" fill="none" stroke="${col}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${c*s/100} ${c}"/></svg><span>${s}</span></div>`;
 }
-function carte(o){
-  const s = o.news_synthese;
+function carte(o, contexte){
+  const s = o.news_synthese, raison = (o.pourquoi||[])[0];
+  const pills = [];
+  if (contexte === "suivi" || !GR.opp.concat(GR.surv, GR.eviter).includes(o.verdict_code)) pills.push(`<span class="pill v-${o.verdict_code}">${VC[o.verdict_code]}</span>`);
+  if (o.verdict_code === "forte") pills.push(`<span class="pill v-forte">Forte</span>`);
+  if (s?.etiquette === "grave") pills.push(`<span class="pill n-grave">Mauvaise nouvelle</span>`);
+  else if (s?.nb_nouveaux) pills.push(`<span class="nv">${s.nb_nouveaux} nouvelle${s.nb_nouveaux>1?"s":""} news</span>`);
+  const sante = noteSante(o);
   return `<button class="carte" data-id="${esc(o.id)}">${anneau(o.score)}
-    <div class="c1"><div class="nm">${esc(o.nom)}</div>
-      <div class="tk">${o.ticker} · <span class="strat-tag">${esc(nomStrat(o.strategie))}</span>${favoris.includes(o.ticker)||o.suivi?" · ★":""}</div>
-      <div class="lig"><span class="pill v-${o.verdict_code}">${VC[o.verdict_code]}</span>${noteSante(o)}${s?`<span class="pill n-${s.etiquette}">${NEWS[s.etiquette]}</span>`:""}${s?.nb_nouveaux?`<span class="nv">+${s.nb_nouveaux} news</span>`:""}</div></div>
-    <div class="c2"><div class="px">${px(o.cours,o)}</div><div class="${o.var_jour>=0?"pos":"neg"}" style="font-size:13px">${pct(o.var_jour)}</div>
-      ${o.statut!=="aucun"?`<div class="tk">obj. ${pct(o.objectif/o.cours-1,0)}</div>`:""}</div></button>`;
+    <div class="c1"><div class="nm">${esc(o.nom)}${favoris.includes(o.ticker)||o.suivi?' <span class="etoile-mini" aria-label="suivie">★</span>':""}</div>
+      <div class="strat-l">${esc(nomStrat(o.strategie))} <span class="tk">${o.ticker}</span></div>
+      ${raison?`<div class="raison">${esc(raison)}</div>`:""}
+      ${pills.length||sante?`<div class="lig">${pills.join("")}${sante}</div>`:""}</div>
+    <div class="c2"><div class="px">${px(o.cours,o)}</div><div class="${o.var_jour>=0?"pos":"neg"} var">${pct(o.var_jour)}</div>
+      ${o.statut!=="aucun"&&o.objectif?`<div class="tk">visé ${pct(o.objectif/o.cours-1,0)}</div>`:""}</div></button>`;
 }
 function noteSante(o){
   const n = o.fondamentaux?.sante?.note; if (!n) return "";
@@ -313,37 +423,53 @@ function noteSante(o){
 }
 let sainesSeules = lire("saines", false);
 function brancher(el){ el.querySelectorAll(".carte").forEach(b => b.onclick = () => ouvrir(b.dataset.id)); }
-function carteRadar(r){
-  const sig = D.opportunites.find(o=>o.ticker===r.ticker), nws = (r.news||[])[0];
-  const gap = r.gap_max >= 0.05 && (r.vol_max||0) >= 3 ? `<span class="pill" style="background:var(--good-bg);color:var(--good)">Gap ${pct(r.gap_max,0)} · volume ×${num(r.vol_max,0)}</span>` : "";
-  return `<button class="carte" data-id="${esc(sig ? sig.id : "t:"+r.ticker)}">
-    <div class="c1"><div class="nm">${esc(r.nom)}</div><div class="tk">${r.ticker} · ${r.marche}${sig?` · <span class="strat-tag">${esc(nomStrat(sig.strategie))}</span>`:""}</div>
-      <div class="lig">${gap}${r.etiquette?`<span class="pill n-${r.etiquette}">${NEWS[r.etiquette]}</span>`:""}${sig?`<span class="pill v-${sig.verdict_code}">${VC[sig.verdict_code]}</span>`:""}</div>
-      ${nws?`<div class="tk" style="margin-top:5px;white-space:normal">${esc(nws.titre)} · ${esc(nws.source)}</div>`:""}</div>
-    <div class="c2"><div class="px ${r.var_5j>=0?"pos":"neg"}" style="font-size:17px">${pct(r.var_5j)}</div><div class="tk">sur 5 jours</div>
-      <div class="${r.var_jour>=0?"pos":"neg"}" style="font-size:13px">${pct(r.var_jour)} auj.</div></div></button>`;
-}
-function vueRadar(){
-  const R = D.radar || {hausses:[], baisses:[]}, f = r => etat.m==="tous" || r.marche===etat.m;
-  const H = R.hausses.filter(f), B = R.baisses.filter(f);
-  $("#liste").innerHTML = `<p class="p">Les plus forts mouvements des 5 dernières séances parmi toutes les actions suivies par le bot, avec la news qui les explique. Un gap sur fort volume (souvent des résultats) peut déclencher la stratégie « Gap sur résultats » le lendemain.</p>
-    <div class="entete"><h3>Plus fortes hausses</h3></div>${H.map(carteRadar).join("") || `<p class="p">Aucune.</p>`}
-    <div class="entete" style="margin-top:14px"><h3>Plus fortes baisses</h3></div>${B.map(carteRadar).join("") || `<p class="p">Aucune.</p>`}`;
-  brancher($("#liste"));
+function trier(L){
+  const k = {score:o=>-o.score, var:o=>-(o.var_jour||0), potentiel:o=>-((o.objectif||o.cours)/o.cours)}[etat.tri] || (o=>-o.score);
+  return L.slice().sort((a,b)=>k(a)-k(b));
 }
 function signaux(){
-  if (etat.v === "radar") return vueRadar();
-  const L = actives().filter(o => GR[etat.v].includes(o.verdict_code) && (etat.m==="tous"||o.marche===etat.m)
-    && (!sainesSeules || ["A","B"].includes(o.fondamentaux?.sante?.note)));
-  const off = stratsOff.length ? `<p class="p">${stratsOff.length} stratégie(s) masquée(s) dans l'onglet Stratégies.</p>` : "";
+  const L = trier(actives().filter(o => GR[etat.v].includes(o.verdict_code) && (etat.m==="tous"||o.marche===etat.m)
+    && (!sainesSeules || ["A","B"].includes(o.fondamentaux?.sante?.note))));
+  const off = stratsOff.length ? `<p class="p note">${stratsOff.length} stratégie${stratsOff.length>1?"s":""} masquée${stratsOff.length>1?"s":""} (onglet Stratégies).</p>` : "";
   const valid = Object.values(D.strategies||{}).flatMap(s => Object.entries(s.validation||{}).filter(([m,v])=>(v.valid?.n||0)>=100&&(v.valid?.moy||0)>=0.001&&(v.train?.moy||0)>=0.001).map(([m])=>`${s.nom} (${m})`));
+  const filtre = etat.m!=="tous"||sainesSeules ? `<br><button class="lien" id="raz">Retirer les filtres</button>` : "";
   const vide = etat.v==="opp"
-    ? `<div class="vide">Aucun signal d'une stratégie validée aujourd'hui.<br><br>C'est normal : seules les stratégies rentables (au moins +0,10 % par trade) sur 2011-2018 <b>et</b> 2019-2026 alimentent cet onglet${valid.length?` (${valid.map(esc).join(", ")})`:""}, et elles ne donnent que quelques signaux par semaine. Les autres signaux sont dans « À surveiller ».</div>`
-    : `<div class="vide">Rien dans cette catégorie pour l'instant.</div>`;
-  $("#liste").innerHTML = (L.length ? L.map(carte).join("") : vide) + off;
+    ? `<div class="vide"><b>Aucune opportunité ${etat.m!=="tous"||sainesSeules?"avec ces filtres":"validée pour l'instant"}.</b><br>Seules les stratégies rentables sur 2011-2018 et sur 2019-2026 alimentent cette liste${valid.length?` : ${valid.map(esc).join(", ")}`:""}.${filtre}</div>`
+    : `<div class="vide">Rien dans cette catégorie.${filtre}</div>`;
+  $("#liste").innerHTML = (L.length ? L.map(o=>carte(o)).join("") : vide) + off;
   brancher($("#liste"));
+  const r = $("#raz"); if (r) r.onclick = () => { etat.m = "tous"; sainesSeules = false; ecrire("saines", false); filtres(); signaux(); };
 }
 
+/* ------------------------------------------------------------------ marchés */
+function carteRadar(r){
+  const sig = D.opportunites.find(o=>o.ticker===r.ticker), nws = (r.news||[])[0];
+  const gap = r.gap_max >= 0.05 && (r.vol_max||0) >= 3 ? `<span class="pill v-forte">Bond ${pct(r.gap_max,0)} sur volume ×${num(r.vol_max,0)}</span>` : "";
+  return `<button class="carte" data-id="${esc(sig ? sig.id : "t:"+r.ticker)}">
+    <div class="c1"><div class="nm">${esc(r.nom)}</div><div class="strat-l"><span class="tk">${r.ticker} · ${r.marche}</span>${sig?` ${esc(nomStrat(sig.strategie))}`:""}</div>
+      ${nws?`<div class="raison">${esc(nws.titre)}</div>`:""}
+      ${gap||sig?`<div class="lig">${gap}${sig?`<span class="pill v-${sig.verdict_code}">${VC[sig.verdict_code]}</span>`:""}</div>`:""}</div>
+    <div class="c2"><div class="px ${r.var_5j>=0?"pos":"neg"} gros">${pct(r.var_5j)}</div><div class="tk">en 5 jours</div>
+      <div class="${r.var_jour>=0?"pos":"neg"} var">${pct(r.var_jour)} auj.</div></div></button>`;
+}
+function marches(){
+  $("#indices").innerHTML = Object.values(D.marches||{}).map(c=>`<div class="ix"><div class="ix-n">${c.indice}</div><div class="ix-v ${c.var_jour>=0?"pos":"neg"}">${pct(c.var_jour)}</div><div class="tk">${c.regime==="haussier"?"Tendance haussière":c.regime==="baissier"?"Tendance baissière":"Tendance neutre"}</div></div>`).join("");
+  document.querySelectorAll("#seg-mk button").forEach(x=>x.classList.toggle("on", x.dataset.v===etat.mk));
+  $("#filtres-mk").innerHTML = `<div class="chips-f">${chipsMarches(etat.mm,"mm")}</div>`;
+  $("#filtres-mk").querySelectorAll("[data-m]").forEach(b => b.onclick = () => { etat.mm = b.dataset.m; marches(); });
+  const f = r => etat.mm==="tous" || r.marche===etat.mm;
+  if (etat.mk === "radar") {
+    const R = D.radar || {hausses:[], baisses:[]}, H = R.hausses.filter(f), B = R.baisses.filter(f);
+    $("#liste-mk").innerHTML = `<p class="p">Les plus forts mouvements des 5 dernières séances, avec l'article qui les explique. Un bond sur fort volume peut déclencher la stratégie « Gap sur résultats ».</p>
+      <h3 class="titre-l">Plus fortes hausses</h3>${H.map(carteRadar).join("") || `<p class="p">Aucune sur ce marché.</p>`}
+      <h3 class="titre-l">Plus fortes baisses</h3>${B.map(carteRadar).join("") || `<p class="p">Aucune sur ce marché.</p>`}`;
+    brancher($("#liste-mk"));
+  } else {
+    const F = D.fil || {}, cles = Object.keys(F).filter(k => etat.mm==="tous" || k===etat.mm);
+    $("#liste-mk").innerHTML = cles.length ? cles.map(k=>`<h3 class="titre-l">${{Paris:"Bourse de Paris",US:"Wall Street"}[k]||k}</h3><ul class="nl bloc">${listeNews(F[k].slice(0,12))}</ul>`).join("")
+      : `<div class="vide">Pas d'actualités pour ce marché.</div>`;
+  }
+}
 /* ------------------------------------------------------------------ positions */
 function cours(t){ const p = D?.prix?.[t]; return p ? {nom:p[0], marche:p[1], close:p[2], var:p[3], haut:p[4], bas:p[5], date:p[6], sma5:p[7]} : null; }
 function etatPosition(p){
@@ -496,14 +622,6 @@ function listeNews(arts){
     return `<li><span class="pill n-${e}">${NEWS[e]}</span> ${a.nouveau?'<span class="nv">NOUVEAU</span>':""}
       <a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.titre)}</a><span class="m">${esc(a.source)} · ${ilYa(a.date)}</span></li>`; }).join("");
 }
-function actus(){
-  const F = D.fil||{}, cles = Object.keys(F);
-  if (!cles.length) { $("#seg-a").style.display="none"; $("#liste-actus").innerHTML = `<li class="vide">Pas d'actualités.</li>`; return; }
-  if (!cles.includes(etat.actu)) etat.actu = cles[0];
-  $("#seg-a").innerHTML = cles.map(k=>`<button data-v="${k}" class="${k===etat.actu?"on":""}">${k==="Paris"?"Bourse de Paris":"Wall Street"}</button>`).join("");
-  $("#seg-a").querySelectorAll("button").forEach(b => b.onclick = () => { etat.actu=b.dataset.v; actus(); });
-  $("#liste-actus").innerHTML = listeNews(F[etat.actu]);
-}
 function infos(){
   const g = D.global, m = D.meta, S = D.sources||[];
   const age = x => x==null?"–":x<60?`${x} min`:x<1440?`${Math.round(x/60)} h`:`${Math.round(x/1440)} j`;
@@ -549,8 +667,9 @@ function ouvrir(id, silencieux){
   const autres = D.opportunites.filter(x=>x.ticker===o.ticker && x.id!==o.id);
   etoile();
   $("#fc").innerHTML = `
-    <h2>${esc(o.nom)}</h2><div class="tk">${o.ticker} · ${o.marche}${f?.secteur?" · "+esc(f.secteur):""} · données au ${new Date(o.date).toLocaleDateString("fr-FR")}</div>
-    <div class="verdict" style="background:var(--${st}-bg, var(--neutral-bg));color:var(--${st})">${esc(o.verdict)} · ${o.score}/100</div>
+    <h2>${esc(o.nom)}</h2><div class="meta">${o.ticker}, ${o.marche}${f?.secteur?", "+esc(f.secteur):""}. Données du ${new Date(o.date).toLocaleDateString("fr-FR")}</div>
+    <div class="verdict" style="background:var(--${st}-bg, var(--neutral-bg));color:var(--${st})"><span>${esc(o.verdict)}</span>${anneau(o.score)}</div>
+    ${strat?`<div class="meta">Stratégie : ${esc(strat.nom)}</div>`:""}
     ${o.alertes.length?`<ul class="al">${o.alertes.map(a=>`<li>${esc(a)}</li>`).join("")}</ul>`:""}
     <div class="grille">
       <div><div class="k">Cours</div><div class="v">${px(o.cours,o)}</div><div class="s ${o.var_jour>=0?"pos":"neg"}">${pct(o.var_jour)} aujourd'hui</div></div>
@@ -558,13 +677,12 @@ function ouvrir(id, silencieux){
       <div><div class="k">Stop ${o.statut==="aucun"?"indicatif":"suggéré"}</div><div class="v neg">${px(o.stop,o)}</div><div class="s">${r(o.stop)}</div></div>
       <div><div class="k">Objectif ${o.statut==="aucun"?"indicatif":""}</div><div class="v pos">${px(o.objectif,o)}</div><div class="s">${r(o.objectif)}</div></div>
     </div>
-    ${o.statut!=="aucun"?`<button class="btn" id="achete">J'ai acheté cette action</button>`:""}
-    ${strat?`<div class="bloc"><h3>${esc(strat.nom)} · pourquoi ce signal</h3><ul class="pq">${(o.pourquoi||[]).map(x=>`<li>${esc(x)}</li>`).join("")}</ul>
-      <p class="p" style="margin:8px 0 0"><b>Règle de sortie :</b> ${esc(o.sortie||strat.sortie||"")}</p>
-      ${autres.length?`<p class="p" style="margin:8px 0 0">Aussi repérée par : ${autres.map(x=>`<a href="#${encodeURIComponent(x.id)}">${esc(nomStrat(x.strategie))}</a>`).join(", ")}</p>`:""}</div>`:""}
     <div class="bloc"><h3>Graphique</h3>${controlesGraphe()}
       <div class="legend"><span><i style="background:var(--series-1)"></i>Cours</span><span><i style="background:var(--series-2)"></i>MM 20</span><span><i style="border-top:2px dashed var(--text-muted)"></i>MM 50</span><span><i style="background:var(--series-3)"></i>MM 200</span>${o.statut&&o.statut!=="aucun"?`<span><i style="border-top:2px dashed var(--critical)"></i>Stop</span><span><i style="border-top:2px dashed var(--good)"></i>Objectif</span>`:""}</div>
       <div class="chart" id="ch"><p class="p">Chargement…</p></div><div class="tk" id="g-perf" style="margin-top:4px"></div></div>
+    ${strat?`<div class="bloc"><h3>${esc(strat.nom)} · pourquoi ce signal</h3><ul class="pq">${(o.pourquoi||[]).map(x=>`<li>${esc(x)}</li>`).join("")}</ul>
+      <p class="p" style="margin:8px 0 0"><b>Règle de sortie :</b> ${esc(o.sortie||strat.sortie||"")}</p>
+      ${autres.length?`<p class="p" style="margin:8px 0 0">Aussi repérée par : ${autres.map(x=>`<a href="#${encodeURIComponent(x.id)}">${esc(nomStrat(x.strategie))}</a>`).join(", ")}</p>`:""}</div>`:""}
     ${s?.ia?`<div class="bloc"><h3>Analyse IA des articles</h3>
       <p class="p" style="margin:0 0 6px;color:var(--text-primary)">${esc(s.ia.resume||"")}</p>
       ${s.ia.explication?`<p class="p" style="margin:0 0 6px"><b>Pourquoi ça bouge :</b> ${esc(s.ia.explication)}</p>`:""}
@@ -572,23 +690,23 @@ function ouvrir(id, silencieux){
       ${(s.ia.risques||[]).length?`<p class="p" style="margin:6px 0 2px"><b>Risques</b></p><ul class="pq">${s.ia.risques.map(x=>`<li class="neg">${esc(x)}</li>`).join("")}</ul>`:""}
       <p class="p" style="margin:6px 0 0;font-size:12px">Résumé généré par une IA à partir des titres de presse : vérifie dans les articles.</p></div>`:""}
     ${s?`<div class="bloc"><h3>News · ${s.nb_7j} sur 7 jours${s.source?" · tonalité par "+esc(s.source):""}</h3>${o.news.length?`<ul class="nl">${listeNews(o.news.slice(0,8))}</ul>`:`<p class="p">Aucun article récent.</p>`}</div>`:""}
-    <div class="bloc"><h3>Détail du score</h3><div class="bd">${Object.entries(o.detail_score).map(([k,v])=>`<span>${k}</span><i><b style="width:${v.points/v.max*100}%"></b></i><span>${v.points}/${v.max}</span>`).join("")}</div>
-      ${o.technique_parts?`<p class="p" style="margin:10px 0 4px">Détail technique :</p><div class="bd">${Object.entries(o.technique_parts).map(([k,[v,p]])=>`<span style="font-size:12px">${esc(k)}</span><i><b style="width:${v*100}%"></b></i><span>${Math.round(v*p)}/${p}</span>`).join("")}</div>`:""}</div>
     ${f?.sante?.criteres && Object.keys(f.sante.criteres).length?`<div class="bloc"><h3>Santé financière ${f.sante.note?"· note "+f.sante.note:"· données insuffisantes"}</h3>
       <div class="bd">${Object.entries(f.sante.criteres).map(([k,v])=>`<span style="font-size:12.5px">${esc(k)}</span><i><b style="width:${v*100}%"></b></i><span>${Math.round(v*10)}/10</span>`).join("")}</div>
       ${f.sante.forts.length?`<ul class="pq" style="margin-top:8px">${f.sante.forts.map(x=>`<li class="pos">${esc(x)}</li>`).join("")}</ul>`:""}
       ${f.sante.faibles.length?`<ul class="pq">${f.sante.faibles.map(x=>`<li class="neg">${esc(x)}</li>`).join("")}</ul>`:""}
       <p class="p" style="margin:6px 0 0;font-size:12px">D'après les derniers chiffres publiés. Cette note n'a pas pu être testée sur le passé.</p></div>`:""}
-    ${f?`<div class="bloc"><h3>Fondamentaux & analystes</h3><div class="f3">
+    <details class="bloc pli"><summary>Détail du score <span class="tk">${o.score}/100</span></summary><div class="bd">${Object.entries(o.detail_score).map(([k,v])=>`<span>${k}</span><i><b style="width:${v.points/v.max*100}%"></b></i><span>${v.points}/${v.max}</span>`).join("")}</div>
+      ${o.technique_parts?`<p class="p" style="margin:10px 0 4px">Détail technique :</p><div class="bd">${Object.entries(o.technique_parts).map(([k,[v,p]])=>`<span style="font-size:12px">${esc(k)}</span><i><b style="width:${v*100}%"></b></i><span>${Math.round(v*p)}/${p}</span>`).join("")}</div>`:""}</details>
+    ${f?`<details class="bloc pli"><summary>Fondamentaux et avis des analystes</summary><div class="f3">
       <div><div class="k">Consensus</div><div class="v">${cons(f.consensus)}${f.nb_analystes?` <span class="tk">(${f.nb_analystes})</span>`:""}</div></div>
       <div><div class="k">Objectif analystes</div><div class="v">${px(f.objectif_analystes,o)} <span class="tk">${f.objectif_analystes?pct(f.objectif_analystes/o.cours-1,0):""}</span></div></div>
       <div><div class="k">Prochains résultats</div><div class="v">${f.prochains_resultats?new Date(f.prochains_resultats).toLocaleDateString("fr-FR"):"–"} <span class="tk">${jRes!=null&&jRes>=0?"J-"+jRes:""}</span></div></div>
       <div><div class="k">PER</div><div class="v">${num(f.per)}</div></div>
       <div><div class="k">Marge nette</div><div class="v">${pct(f.marge_nette)}</div></div>
       <div><div class="k">Croissance CA</div><div class="v">${pct(f.croissance_ca)}</div></div>
-    </div></div>`:""}
-    <div class="bloc"><h3>Historique de cette stratégie sur ${esc(o.nom)}</h3><p class="p" style="margin:0">${h.n?`${h.n} signaux sur 3 ans · ${Math.round(h.taux_reussite*100)} % gagnants · ${pct(h.rendement_moyen,2)} en moyenne après frais`:"Aucun signal passé comparable."}</p></div>`;
-  const b = $("#achete"); if (b) b.onclick = () => formPosition(null, {ticker:o.ticker, fiche:o});
+    </div></details>`:""}
+    <details class="bloc pli"><summary>Historique de la stratégie sur cette action</summary><p class="p" style="margin:0">${h.n?`${h.n} signaux sur 3 ans · ${Math.round(h.taux_reussite*100)} % gagnants · ${pct(h.rendement_moyen,2)} en moyenne après frais`:"Aucun signal passé comparable."}</p></details>`;
+  barreAction(o);
   brancherControles(o);
   $("#fiche").classList.add("on"); $("#fiche").setAttribute("aria-hidden","false");
   if (!silencieux) $("#fiche").scrollTop = 0;
@@ -605,15 +723,25 @@ function ficheSimple(t, silencieux){
     <div class="verdict" style="background:var(--neutral-bg);color:var(--text-secondary)">Aucun signal aujourd'hui</div>
     <div class="grille"><div><div class="k">Cours</div><div class="v">${px(o.cours,o)}</div><div class="s ${o.var_jour>=0?"pos":"neg"}">${pct(o.var_jour)} aujourd'hui</div></div>
       <div><div class="k">Plus haut / bas du jour</div><div class="v">${num(c.haut,2)} / ${num(c.bas,2)}</div></div></div>
-    <button class="btn ${pos>=0?"sec":""}" id="achete">${pos>=0?"Voir ma position":"J'ai acheté cette action"}</button>
     <div class="bloc"><h3>Graphique</h3>${controlesGraphe()}
       <div class="legend"><span><i style="background:var(--series-1)"></i>Cours</span><span><i style="background:var(--series-2)"></i>MM 20</span><span><i style="border-top:2px dashed var(--text-muted)"></i>MM 50</span><span><i style="background:var(--series-3)"></i>MM 200</span></div>
       <div class="chart" id="ch"><p class="p">Chargement…</p></div><div class="tk" id="g-perf" style="margin-top:4px"></div></div>`;
-  $("#achete").onclick = () => pos>=0 ? formPosition(pos) : formPosition(null, {ticker:t});
+  barreAction(o);
   brancherControles(o);
   $("#fiche").classList.add("on"); $("#fiche").setAttribute("aria-hidden","false");
   if (!silencieux) $("#fiche").scrollTop = 0;
   requestAnimationFrame(() => graphe(o));
+}
+function barreAction(o){
+  const pos = positions.findIndex(p=>p.ticker===o.ticker), fiche = o.id && !o.id.startsWith("t:") ? o : null;
+  const peutAcheter = pos < 0 && (!fiche || fiche.statut !== "aucun" || true);
+  $("#barre-action").innerHTML = pos >= 0
+    ? `<button class="btn sec" id="ba-pos">Voir ma position</button>`
+    : `<button class="btn" id="ba-achat">J'ai acheté cette action</button>`;
+  $("#mini-tete").innerHTML = `<b>${esc(o.nom)}</b><span class="${o.var_jour>=0?"pos":"neg"}">${px(o.cours,o)} ${pct(o.var_jour)}</span>`;
+  const b1 = $("#ba-pos"), b2 = $("#ba-achat");
+  if (b1) b1.onclick = () => formPosition(pos);
+  if (b2) b2.onclick = () => formPosition(null, fiche && fiche.statut !== "aucun" ? {ticker:o.ticker, fiche} : {ticker:o.ticker});
 }
 function fermer(){ etat.sel = null; $("#fiche").classList.remove("on"); $("#fiche").setAttribute("aria-hidden","true"); }
 function etoile(){
@@ -721,18 +849,17 @@ async function dessiner(o){
 function graphe(o){ dessiner(o); }
 
 /* ------------------------------------------------------------------ navigation */
-const TITRES = {signaux:"Signaux", positions:"Portefeuille", strategies:"Stratégies", actus:"Actualités", infos:"Infos"};
+const TITRES = {signaux:"Aujourd'hui", marches:"Marchés", positions:"Portefeuille", strategies:"Stratégies", infos:"Réglages"};
 function allerA(tab){
   etat.tab = tab;
   document.querySelectorAll("#tabbar button").forEach(x => x.classList.toggle("on", x.dataset.t===tab));
   document.querySelectorAll(".vue").forEach(v => v.classList.toggle("on", v.id==="v-"+tab));
   $("#titre").textContent = TITRES[tab];
-  $("#chips").style.display = tab==="signaux" ? "" : "none";
   window.scrollTo(0,0);
 }
 document.querySelectorAll("#tabbar button").forEach(b => b.onclick = () => allerA(b.dataset.t));
+$("#seg-mk").onclick = e => { const b=e.target.closest("button"); if(!b) return; etat.mk=b.dataset.v; marches(); };
 $("#seg-v").onclick = e => { const b=e.target.closest("button"); if(!b) return; etat.v=b.dataset.v; document.querySelectorAll("#seg-v button").forEach(x=>x.classList.toggle("on",x===b)); signaux(); };
-$("#mini-m").onclick = e => { const b=e.target.closest("button"); if(!b) return; etat.m=b.dataset.v; document.querySelectorAll("#mini-m button").forEach(x=>x.classList.toggle("on",x===b)); signaux(); };
 $("#seg-p").onclick = e => { const b=e.target.closest("button"); if(!b) return; etat.p=b.dataset.v; document.querySelectorAll("#seg-p button").forEach(x=>x.classList.toggle("on",x===b)); vuePositions(); };
 $("#retour").onclick = () => { if (location.hash) history.back(); else fermer(); };
 $("#etoile").onclick = () => {
@@ -751,7 +878,17 @@ setInterval(majTexte, 30*1000);
 window.addEventListener("resize", () => { const o = trouver(etat.sel); if (o) graphe(o); });
 
 const autonome = window.navigator.standalone || matchMedia("(display-mode: standalone)").matches;
-if (!autonome && /iPhone|iPad/.test(navigator.userAgent)) $("#install").style.display = "block";
+if (!autonome && /iPhone|iPad/.test(navigator.userAgent) && !lire("install_masque", false)) $("#install").style.display = "flex";
+$("#install-x").onclick = () => { $("#install").style.display = "none"; ecrire("install_masque", true); };
+// bandeau compact en haut de la fiche quand on fait défiler
+$("#fiche").addEventListener("scroll", () => $("#mini-tete").classList.toggle("on", $("#fiche").scrollTop > 150), {passive:true});
+// tirer vers le bas pour rafraîchir
+let yPtr = null, dPtr = 0;
+document.addEventListener("touchstart", e => { yPtr = (window.scrollY <= 0 && !$("#fiche").classList.contains("on") && !$("#feuille").classList.contains("on")) ? e.touches[0].clientY : null; dPtr = 0; }, {passive:true});
+document.addEventListener("touchmove", e => { if (yPtr == null) return; dPtr = Math.max(0, e.touches[0].clientY - yPtr); $("#ptr").style.transform = `translateY(${Math.min(dPtr, 110) - 60}px) rotate(${dPtr * 2}deg)`; }, {passive:true});
+document.addEventListener("touchend", () => { if (yPtr == null) return;
+  if (dPtr > 80) { $("#ptr").classList.add("tourne"); $("#ptr").style.transform = "translateY(30px)"; charger().finally(() => { $("#ptr").classList.remove("tourne"); $("#ptr").style.transform = ""; }); }
+  else $("#ptr").style.transform = ""; yPtr = null; }, {passive:true});
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
 const h0 = decodeURIComponent(location.hash.slice(1));
 charger().then(() => { if (h0) ouvrir(h0, true); });
