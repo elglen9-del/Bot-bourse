@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bot Bourse · Opportunités</title>
+<title>Bot Bourse</title>
 <!--__REFRESH__-->
 <style>
 .viz-root{
@@ -125,7 +125,7 @@ footer summary{cursor:pointer;font-weight:600;color:var(--text-primary)}
 <body>
 <div class="viz-root"><div class="wrap">
 <header>
-  <h1>Bot Bourse · Rebonds sur survente</h1>
+  <h1>Bot Bourse · Opportunités</h1>
   <span class="sub" id="meta"></span>
 </header>
 <div class="tiles" id="tiles"></div>
@@ -231,9 +231,9 @@ function rendre(){
   let L = filtres();
   if (etat.tri) L.sort((a,b)=>{ const x=valTri(a,etat.tri), y=valTri(b,etat.tri); return (x>y?1:x<y?-1:0)*etat.sens; });
   $("#empty").style.display = L.length ? "none" : "block";
-  $("#rows").innerHTML = L.map(o => { const f=o.fondamentaux||{}; return `<tr data-t="${o.ticker}">
+  $("#rows").innerHTML = L.map(o => { const f=o.fondamentaux||{}; return `<tr data-t="${o.id}">
     <td><span class="nm">${esc(o.nom)}</span><span class="tk">${o.ticker}</span><br>
-      <span class="pill v-${o.verdict_code}">${VERDICT_COURT[o.verdict_code]}</span> <span class="tk">${o.marche}</span></td>
+      <span class="pill v-${o.verdict_code}">${VERDICT_COURT[o.verdict_code]}</span> <span class="tk">${(DATA.strategies?.[o.strategie]?.nom)||""} · ${o.marche}</span></td>
     <td><span class="scorebar"><i><b style="width:${o.score}%"></b></i>${o.score}</span></td>
     <td>${fmtPx(o.cours)}<br><span class="${o.var_jour>=0?"pos":"neg"}" style="font-size:12px">${fmtPct(o.var_jour)}</span></td>
     <td>${o.rsi14.toFixed(0)}</td>
@@ -242,9 +242,9 @@ function rendre(){
     <td>${consTxt(f.consensus)}<br><span class="tk">${f.objectif_analystes?"obj. "+fmtPct(f.objectif_analystes/o.cours-1,0):""}</span></td>
   </tr>`; }).join("");
   document.querySelectorAll("#rows tr").forEach(tr => tr.addEventListener("click", () => { etat.sel = tr.dataset.t; rendre(); }));
-  if (!L.find(o=>o.ticker===etat.sel)) etat.sel = L[0]?.ticker ?? null;
+  if (!L.find(o=>o.id===etat.sel)) etat.sel = L[0]?.id ?? null;
   document.querySelectorAll("#rows tr").forEach(tr => tr.classList.toggle("sel", tr.dataset.t===etat.sel));
-  detail(DATA.opportunites.find(o=>o.ticker===etat.sel));
+  detail(DATA.opportunites.find(o=>o.id===etat.sel));
 }
 
 function listeNews(arts){
@@ -262,7 +262,8 @@ function detail(o){
   el.innerHTML = `
     <h2>${esc(o.nom)} <span class="tk">${o.ticker} · ${o.marche}${f?.secteur?" · "+esc(f.secteur):""}</span></h2>
     <div class="sub">Données au ${new Date(o.date).toLocaleDateString("fr-FR")} · RSI 14 ${fmtNum(o.rsi14)} · RSI 2 ${fmtNum(o.rsi2)} · volume ×${fmtNum(o.vol_ratio,2)}${o.force_relative!=null?" · force relative 6 mois "+fmtPct(o.force_relative,0):""}</div>
-    <div class="verdict" style="background:var(--${vstyle}-bg);color:var(--${vstyle})">${esc(o.verdict)} · score ${o.score}/100</div>
+    <div class="verdict" style="background:var(--${vstyle}-bg);color:var(--${vstyle})">${esc(o.verdict)} · ${esc(DATA.strategies?.[o.strategie]?.nom||"")} · score ${o.score}/100</div>
+    ${o.pourquoi?.length ? `<div class="hist" style="margin:6px 0">${o.pourquoi.map(esc).join(" · ")}</div>` : ""}
     ${o.alertes.length ? `<ul class="al" style="margin-top:8px">${o.alertes.map(a=>`<li>${esc(a)}</li>`).join("")}</ul>` : ""}
     <div class="lv">
       <div><div class="k">Cours</div><div class="v">${fmtPx(o.cours,o)}</div><div class="s">${fmtPct(o.var_jour)} aujourd'hui</div></div>
@@ -358,7 +359,7 @@ function graphe(o){
   $("#hit").addEventListener("mouseleave", () => { tip.style.display="none"; xh.style.display="none"; xd.style.display="none"; });
 }
 
-window.addEventListener("resize", () => { const o = DATA.opportunites.find(o=>o.ticker===etat.sel); if (o) graphe(o); });
+window.addEventListener("resize", () => { const o = DATA.opportunites.find(o=>o.id===etat.sel); if (o) graphe(o); });
 init();
 </script>
 </body>

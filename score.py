@@ -1,21 +1,15 @@
 """Score final sur 100 et verdict, à partir de toutes les dimensions.
 
 Poids des familles (modifiables dans POIDS) :
-  Technique 40 · Gain/risque 10 · Historique 10 · Marché 10 · Fondamentaux 15 · News 15
+  Technique 40 (critères propres à chaque stratégie, voir strategie.py) · Gain/risque 10 ·
+  Historique 10 · Marché 10 · Fondamentaux 15 · News 15
 """
 from __future__ import annotations
 
 from fondamentaux import jours_jusqua
 
-POIDS = {
-    "Survente": 15, "Tendance": 10, "Retournement": 10, "Capitulation": 5,
-    "Gain/risque": 10, "Historique": 10, "Marché": 10, "Fondamentaux": 15, "News": 15,
-}
-FAMILLES = {
-    "Technique": ["Survente", "Tendance", "Retournement", "Capitulation"],
-    "Gain/risque": ["Gain/risque"], "Historique": ["Historique"], "Marché": ["Marché"],
-    "Fondamentaux": ["Fondamentaux"], "News": ["News"],
-}
+POIDS = {"Technique": 40, "Gain/risque": 10, "Historique": 10, "Marché": 10, "Fondamentaux": 15, "News": 15}
+FAMILLES = {k: [k] for k in POIDS}
 RESULTATS_PROCHES = 5      # jours : publication de résultats imminente = risque de gap
 RESULTATS_BLOQUANTS = 2
 
@@ -24,16 +18,6 @@ def c01(x) -> float:
     if x is None or x != x:
         return 0.0
     return float(min(max(x, 0.0), 1.0))
-
-
-def _technique(t: dict) -> dict:
-    return {
-        "Survente": 0.5 * c01((40 - t["rsi14_min"]) / 20) + 0.5 * c01((0.2 - t["pctb_min"]) / 0.4),
-        "Tendance": (0.6 if t["tendance"] else 0) + (0.4 if t["mm50_sup_mm200"] else 0),
-        "Retournement": (0.8 if t["confirmation"] else 0) + (0.2 if t["confirmation"] and t["vol_ratio"] >= 1.2 else 0),
-        # gros volume pendant la baisse = vendeurs « lessivés », rebond souvent plus net
-        "Capitulation": c01((t["vol_max_repli"] - 1.0) / 1.0),
-    }
 
 
 def _marche(ctx: dict | None, rs: float | None) -> float:
@@ -78,7 +62,8 @@ def _news(s: dict | None, f: dict | None) -> float:
 
 def calculer(fiche: dict, ctx: dict | None, rs: float | None, fond: dict | None, synth: dict | None) -> None:
     """Complète la fiche avec score, détail, verdict et alertes supplémentaires."""
-    parts = _technique(fiche["technique"])
+    tp = fiche["technique_parts"]
+    parts = {"Technique": sum(v * p for v, p in tp.values()) / max(sum(p for _, p in tp.values()), 1)}
     parts["Gain/risque"] = c01((fiche["rr"] or 0) / 2)
     h = fiche["historique"]
     parts["Historique"] = c01((h["taux_reussite"] - 0.4) / 0.3) if h["n"] >= 3 else 0.35
@@ -121,7 +106,9 @@ def calculer(fiche: dict, ctx: dict | None, rs: float | None, fond: dict | None,
     elif fiche["statut"] == "confirme":
         v, code = "Opportunité", "opportunite"
     elif fiche["statut"] == "formation":
-        v, code = "À surveiller (retournement pas encore confirmé)", "surveiller"
+        detail = {"rebond": "retournement pas encore confirmé", "cassure": "proche de son plus haut",
+                  "pullback": "reprise pas encore confirmée"}.get(fiche.get("strategie"), "signal en formation")
+        v, code = f"À surveiller ({detail})", "surveiller"
     else:
         v, code = "Pas de signal pour l'instant", "neutre"
     fiche["verdict"], fiche["verdict_code"] = v, code

@@ -50,4 +50,8 @@ def ajouter_indicateurs(df: pd.DataFrame) -> pd.DataFrame:
     df["Vol_ratio"] = df["Volume"] / df["Vol_moy20"].replace(0, np.nan)
     df["Plus_haut_52s"] = df["High"].rolling(252, min_periods=60).max()
     df["Valeur_echangee20"] = (c * df["Volume"]).rolling(20).mean()
+    df["Plus_haut_55"] = df["High"].rolling(55).max().shift(1)   # plus haut des 55 séances précédentes
+    df["Plus_haut_20"] = df["High"].rolling(20).max().shift(1)
+    df["Plus_bas_5"] = df["Low"].rolling(5).min()
+    df["Pente_SMA50"] = df["SMA50"] / df["SMA50"].shift(10) - 1
     return df

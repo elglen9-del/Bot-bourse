@@ -18,6 +18,7 @@ import time
 from pathlib import Path
 
 import requests
+from urllib.parse import quote
 
 import cache
 
@@ -52,25 +53,29 @@ def _px(x, marche):
 def evenements(resultats: list[dict], cle_titre) -> list[dict]:
     """Liste des événements notifiables, chacun avec une clé unique anti-doublon."""
     ev = []
+    from strategie import STRATEGIES
+    graves_vus = set()
     for r in resultats:
         tk, nom, m = r["ticker"], r["nom"], r["marche"]
+        strat = STRATEGIES[r["strategie"]].nom
         s = r.get("news_synthese") or {}
-        if s.get("grave") and (r["statut"] != "aucun" or r.get("suivi")):
+        if s.get("grave") and (r["statut"] != "aucun" or r.get("suivi")) and tk not in graves_vus:
+            graves_vus.add(tk)
             ev.append({
-                "cle": f"grave:{tk}:{cle_titre(s['titre_grave'])}", "ticker": tk, "priorite": 4, "tags": ["warning"],
+                "cle": f"grave:{tk}:{cle_titre(s['titre_grave'])}", "ticker": r["id"], "priorite": 4, "tags": ["warning"],
                 "titre": f"Mauvaise nouvelle · {nom}",
                 "message": f"{s['titre_grave']}\nVerdict : {r['verdict']}",
             })
         if r["verdict_code"] == "forte":
             ev.append({
-                "cle": f"forte:{tk}:{r['date']}", "ticker": tk, "priorite": 4, "tags": ["chart_with_upwards_trend"],
-                "titre": f"Opportunité forte · {nom} ({r['score']}/100)",
+                "cle": f"forte:{r['id']}:{r['date']}", "ticker": r["id"], "priorite": 4, "tags": ["chart_with_upwards_trend"],
+                "titre": f"Opportunité forte · {nom} ({r['score']}/100) · {strat}",
                 "message": f"Cours {_px(r['cours'], m)} · stop {_px(r['stop'], m)} · objectif {_px(r['objectif'], m)}",
             })
         if r.get("suivi") and r["statut"] in ("confirme", "formation") and r["verdict_code"] != "forte":
             ev.append({
-                "cle": f"suivi:{tk}:{r['statut']}:{r['date']}", "ticker": tk, "priorite": 3, "tags": ["star"],
-                "titre": f"{nom} · {r['verdict']}",
+                "cle": f"suivi:{r['id']}:{r['statut']}:{r['date']}", "ticker": r["id"], "priorite": 3, "tags": ["star"],
+                "titre": f"{nom} · {r['verdict']} · {strat}",
                 "message": f"Action suivie · score {r['score']}/100 · cours {_px(r['cours'], m)}",
             })
     return ev
@@ -91,7 +96,7 @@ def notifier(resultats: list[dict], cle_titre, url_app: str | None = None) -> in
     nouveaux.sort(key=lambda e: -e["priorite"])
     envoyes = 0
     for e in nouveaux[:MAX_PAR_PASSAGE]:
-        clic = f"{url_app}#{e['ticker']}" if url_app else None
+        clic = f"{url_app}#{quote(e['ticker'])}" if url_app else None
         if envoyer(e["titre"], e["message"], e["tags"], e["priorite"], clic):
             envoyes += 1
             deja[e["cle"]] = maintenant

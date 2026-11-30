@@ -1,4 +1,4 @@
-# Bot Bourse : scanner « rebond sur survente »
+# Bot Bourse : scanner d'opportunités multi-stratégies
 
 Scanne les actions de Paris (CAC 40 + SBF 120) et des US (S&P 500 + Nasdaq-100),
 repère celles qui ont subi un repli excessif dans une tendance haussière, puis vérifie
@@ -76,16 +76,23 @@ Le scan produit :
 **Quand le lancer ?** Les données sont journalières : lance-le après la clôture
 (Paris 17 h 35, New York 22 h heure de Paris) ou le matin avant l'ouverture.
 
-## La stratégie
+## Les stratégies
 
-| Étape | Règle |
-|---|---|
-| Tendance de fond | cours au-dessus de la moyenne mobile 200 jours |
-| Survente | RSI 14 < 35 ou RSI 2 < 10, **et** cours sous la bande de Bollinger basse (%B < 0,10), dans les 3 dernières séances |
-| Confirmation | bougie de retournement : clôture > ouverture et > clôture de la veille |
-| Liquidité | au moins 5 M€/$ échangés par jour en moyenne |
-| Stop | cours − 1,5 × ATR 14 |
-| Objectif | moyenne 20 jours (au minimum cours + 1 × ATR) |
+| Stratégie | Style | Achat quand… | Stop / objectif | Durée max |
+|---|---|---|---|---|
+| **Rebond sur survente** | retour à la moyenne | cours > MM200, RSI 14 < 35 (ou RSI 2 < 10) et sous la bande de Bollinger basse, puis bougie de retournement | −1,5 ATR / MM20 (≥ +1 ATR) | 10 séances |
+| **Cassure de plus haut** | momentum | clôture au-dessus du plus haut de 55 séances, volume ≥ 1,3× la moyenne, MM50 > MM200 | −2 ATR / +3 ATR | 20 séances |
+| **Pull-back en tendance** | suivi de tendance | MM20 > MM50 > MM200 en hausse, repli jusqu'à la MM20 avec RSI 35-55, puis reprise | sous le plus bas 5 j / plus haut 20 j | 15 séances |
+
+Toutes sont **backtestées sur 3 ans pour chaque marché, frais de 0,3 % déduits par trade**.
+Est recommandée, par marché, celle qui rapporte le plus **par jour d'immobilisation** parmi
+celles qui ont au moins 30 trades et un gain moyen positif (`classement()` dans `strategie.py`).
+
+**Suivi réel** (`journal.py`) : chaque signal confirmé est enregistré le jour même puis suivi
+avec les mêmes règles. C'est la mesure la plus honnête, car elle ne peut pas être optimisée après coup.
+
+Dans l'app, l'onglet **Stratégies** affiche ces résultats et permet d'activer ou de masquer
+chaque stratégie ; l'onglet **Positions** suit tes achats (enregistrés sur ton téléphone).
 
 ## Les dimensions de la recommandation
 
@@ -93,7 +100,7 @@ Le scan produit :
 
 | Famille | Points | Ce qui est mesuré |
 |---|---|---|
-| Technique | 40 | profondeur de la survente (15), tendance de fond MM50/MM200 (10), bougie de retournement + volume (10), volume de capitulation pendant la baisse (5) |
+| Technique | 40 | critères propres à chaque stratégie (ex. rebond : profondeur de la survente, tendance, retournement, capitulation ; cassure : force de la cassure, volume, tendance, extension) |
 | Gain/risque | 10 | distance à l'objectif / distance au stop |
 | Historique | 10 | réussite des signaux passés sur cette action (3 ans) |
 | Marché | 10 | tendance de l'indice (CAC 40 ou S&P 500) + force relative de l'action sur 6 mois |

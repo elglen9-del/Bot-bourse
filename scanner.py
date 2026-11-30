@@ -30,7 +30,8 @@ import notif
 import shutil
 import news as nw
 import score
-from strategie import analyser, backtest, backtest_global, calculer_signaux
+import journal as jr
+from strategie import STRATEGIES, analyser_action, classement, stats_globales
 from univers import construire_univers
 
 ICI = Path(__file__).resolve().parent
@@ -157,7 +158,8 @@ def ecrire_csv(resultats: list[dict], chemin: Path):
     for r in resultats:
         f, s = r.get("fondamentaux") or {}, r.get("news_synthese") or {}
         lignes.append({
-            "ticker": r["ticker"], "nom": r["nom"], "marche": r["marche"], "verdict": r["verdict"],
+            "ticker": r["ticker"], "nom": r["nom"], "marche": r["marche"],
+            "strategie": STRATEGIES[r["strategie"]].nom, "verdict": r["verdict"],
             "score": r["score"], "cours": r["cours"], "stop": r["stop"], "objectif": r["objectif"],
             "gain_risque": r["rr"], "rsi14": r["rsi14"], "news": s.get("etiquette"),
             "consensus_analystes": f.get("consensus"), "objectif_analystes": f.get("objectif_analystes"),
@@ -237,27 +239,43 @@ def preparer(args) -> dict:
         if idx in donnees and len(donnees[idx]) > 210:
             ctx_marches[m] = {"indice": fd.NOMS_INDICES[idx], **fd.contexte_indice(donnees[idx])}
 
-    print("3/3 Analyse technique…")
-    candidats, trades = [], {}
+    print("3/3 Analyse technique (toutes stratégies)…")
+    candidats, trades, prix = [], {}, {}
     for tk, df in donnees.items():
         if tk in indices:
             continue
+        info = univers.get(tk, {"nom": tk, "marche": "?"})
         try:
-            fiche = analyser(tk, df, forcer=tk in suivi)
-            if len(df) >= 220:
-                trades[tk] = backtest(calculer_signaux(df.dropna(subset=["Close"])))
+            fiches, tr = analyser_action(tk, df, forcer=tk in suivi)
         except Exception as e:  # noqa: BLE001
             print(f"  ! {tk} ignoré : {e}")
             continue
-        if fiche:
-            fiche.update(univers.get(tk, {"nom": tk, "marche": "?"}))
+        for sid, ts in tr.items():
+            trades.setdefault((sid, info["marche"]), []).extend(ts)
+        try:  # dernier cours de chaque action (pour « Mes positions » dans l'app)
+            d = df.dropna(subset=["Close"])
+            prix[tk] = [info["nom"], info["marche"], round(float(d["Close"].iloc[-1]), 4),
+                        round(float(d["Close"].iloc[-1] / d["Close"].iloc[-2] - 1), 5),
+                        round(float(d["High"].iloc[-1]), 4), round(float(d["Low"].iloc[-1]), 4),
+                        str(d.index[-1].date())]
+        except Exception:  # noqa: BLE001
+            pass
+        rs = None
+        idx = fd.INDICES.get(info["marche"])
+        if fiches and idx in donnees:
+            rs = fd.force_relative(df, donnees[idx])
+        for fiche in fiches:
+            fiche.update(info)
             fiche["suivi"] = tk in suivi
-            idx = fd.INDICES.get(fiche["marche"])
-            fiche["_rs"] = fd.force_relative(df, donnees[idx]) if idx in donnees else None
+            fiche["_rs"] = rs
             candidats.append(fiche)
-    print(f"    {len(candidats)} candidats ({round(time.time() - debut)} s)")
+    print(f"    {len(candidats)} signaux sur {len({f['ticker'] for f in candidats})} actions ({round(time.time() - debut)} s)")
+
+    journal = jr.charger(None if args.demo else os.environ.get("APP_URL"))
+    jr.mettre_a_jour(journal, donnees)
     return {
-        "candidats": candidats, "ctx": ctx_marches, "global": backtest_global(trades),
+        "candidats": candidats, "ctx": ctx_marches, "global": stats_globales(trades),
+        "strategies": classement(trades), "prix": prix, "journal": journal,
         "nb_analysees": len(donnees) - len(indices), "scan_le": datetime.now(),
     }
 
@@ -291,16 +309,18 @@ def publier(etat: dict, args) -> Path:
             print(f"  ! News {f['ticker']} : {e}")
         return f, fond, arts
 
+    uniques = list({f["ticker"]: f for f in candidats}.values())   # une seule recherche par action
     with ThreadPoolExecutor(1 if args.demo else 8) as ex:
-        enrichis = list(ex.map(enrichir, candidats))
+        par_ticker = {f["ticker"]: (fond, arts) for f, fond, arts in ex.map(enrichir, uniques)}
+    enrichis = [(f, *par_ticker[f["ticker"]]) for f in candidats]
     if not args.sans_news:
         if args.demo:
             fil = {m: news_demo("", n, rng) for m, n in (("Paris", "Le CAC 40"), ("US", "Wall Street"))
                    if m.lower() in args.marches}
         else:
             fil = nw.fil_marche(args.marches, flux)
-            cache.enregistrer_fondamentaux({f["ticker"]: fond for f, fond, _ in enrichis})
-    nb_nouv = cache.marquer_nouveautes([a for _, _, a in enrichis] + list(fil.values()), nw._cle) \
+            cache.enregistrer_fondamentaux({tk: fond for tk, (fond, _) in par_ticker.items()})
+    nb_nouv = cache.marquer_nouveautes([a for _, a in par_ticker.values()] + list(fil.values()), nw._cle) \
         if not args.sans_news else 0
 
     resultats = []
@@ -309,13 +329,21 @@ def publier(etat: dict, args) -> Path:
             synth = nw.synthese(arts) if not args.sans_news else None
             if synth:
                 synth["nb_nouveaux"] = sum(a.get("nouveau", False) for a in arts)
-            f["fondamentaux"], f["news"], f["news_synthese"] = fond, arts[:12], synth
+            f["fondamentaux"], f["news"], f["news_synthese"] = fond, [dict(a) for a in arts[:12]], synth
             score.calculer(f, etat["ctx"].get(f["marche"]), f.pop("_rs", None), fond, synth)
             resultats.append(f)
         except Exception as e:  # noqa: BLE001
             print(f"  ! {f['ticker']} ignoré au calcul du score : {type(e).__name__}: {e}")
     ordre = {"forte": 0, "opportunite": 1, "attendre": 2, "surveiller": 3, "eviter": 4, "neutre": 5}
     resultats.sort(key=lambda r: (ordre[r["verdict_code"]], -r["score"]))
+
+    journal = etat["journal"]
+    nb_j = jr.enregistrer(journal, resultats)
+    if nb_j:
+        print(f"  {nb_j} nouveau(x) signal(aux) ajouté(s) au suivi réel")
+    jr.sauvegarder(journal)
+    strategies = {sid: {**v, "reel": r} for (sid, v), r in
+                  zip(etat["strategies"].items(), [jr.resume(journal)[k] for k in etat["strategies"]])}
 
     maintenant = datetime.now(timezone.utc)
     sources = []
@@ -328,7 +356,9 @@ def publier(etat: dict, args) -> Path:
 
     payload = {
         "opportunites": resultats, "global": etat["global"], "marches": etat["ctx"], "fil": fil,
-        "poids": score.POIDS, "sources": sources,
+        "poids": score.POIDS, "sources": sources, "strategies": strategies, "prix": etat["prix"],
+        "journal": [e for e in journal if e["statut"] in ("en_attente", "en_cours")][-60:]
+                   + [e for e in journal if e["statut"] not in ("en_attente", "en_cours")][-40:],
         "meta": {
             "genere_le": datetime.now().strftime("%d/%m/%Y %H:%M"),
             "genere_iso": datetime.now(timezone.utc).isoformat(),
@@ -344,13 +374,15 @@ def publier(etat: dict, args) -> Path:
     ecrire_csv(resultats, sortie.with_name("opportunites.csv"))
     if args.site:
         ecrire_site(payload, Path(args.site))
+        (Path(args.site) / "journal.json").write_text(
+            json.dumps(nettoyer({"entrees": journal}), ensure_ascii=False), encoding="utf-8")
     if not args.demo:
         n = notif.notifier(resultats, nw._cle, os.environ.get("APP_URL"))
         if n:
             print(f"  {n} notification(s) envoyée(s) sur l'iPhone")
 
     for r in resultats[:12]:
-        print(f"  {r['score']:>3}/100  {r['ticker']:<9} {r['nom'][:26]:<26} {r['verdict']}")
+        print(f"  {r['score']:>3}/100  {r['ticker']:<9} {r['nom'][:24]:<24} {r['strategie']:<9} {r['verdict']}")
     ko = [s["nom"] for s in sources if s["ok"] == 0]
     print(f"  {sum(s['articles'] for s in sources)} articles collectés · {nb_nouv} nouveaux"
           + (f" · sources sans réponse : {', '.join(ko)}" if ko else ""))
