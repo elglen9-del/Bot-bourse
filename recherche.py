@@ -144,6 +144,10 @@ def swing_trades(df_ind: pd.DataFrame, regime: pd.Series | None, variante: str):
         seuil = 5 if "5" in variante.split("_")[1] else 10
         sig = (d["RSI2"] < seuil).to_numpy() & tend & liq
         sortie_sma5, duree, stop_k, obj_k = True, 10, (3.0 if "stop" in variante else None), None
+        if "mom" in variante:  # tendance de fond confirmée : hausse sur 12 mois
+            sig &= (d["Close"] / d["Close"].shift(252) - 1 > 0).to_numpy()
+        if "court" in variante:
+            duree = 5
     elif variante.startswith("rebond"):
         setup = ((d["RSI14"] < 35) | (d["RSI2"] < 10)) & (d["PctB"] < 0.1)
         sig = setup.astype(int).rolling(3, min_periods=1).max().astype(bool).to_numpy() & conf & tend & liq
@@ -175,7 +179,8 @@ def swing_trades(df_ind: pd.DataFrame, regime: pd.Series | None, variante: str):
                 break
             j_fin = i + duree
             res = c[j_fin]
-        out.append((d.index[i], res / e - 1 - 2 * FRAIS_ORDRE))
+        frais = 4 * FRAIS_ORDRE if "fraisx2" in variante else 2 * FRAIS_ORDRE
+        out.append((d.index[i], res / e - 1 - frais))
         libre = j_fin + 1
     return out
 
@@ -245,9 +250,45 @@ def main():
                        "reference": [round(float(v), 4) for v in cum_b.reindex(cum.index).ffill()]},
         }
 
+    # ---- rotation entre indices (pas de biais du survivant)
+    print("\n" + "=" * 100 + "\nROTATION D'INDICES (chaque mois : les indices en tendance haussière, sinon liquidités)\n" + "=" * 100)
+    idx_cl = pd.DataFrame({m: data[i]["Close"] for m, i in indices.items() if i in data}).sort_index()
+    idx_cl = idx_cl[idx_cl.index >= "2009-06-01"].ffill(limit=5)
+    resultats["rotation"] = {}
+    if idx_cl.shape[1] >= 3:
+        lignes = []
+        for look, n, absolu in product([252, 189, 126], [1, 2, 3], [True, False]):
+            s_r, b_r, rot = momentum(idx_cl, None, look=look, skip=0, n=n, regime=False, voladj=False,
+                                     basse_vol=False, tendance=absolu)
+            lignes.append({"look": look, "n": n, "absolu": absolu, "train": stats_mensuelles(s_r[s_r.index < DEBUT_VALID]),
+                           "valid": stats_mensuelles(s_r[s_r.index >= DEBUT_VALID]), "tout": stats_mensuelles(s_r),
+                           "rotation": rot, "serie": s_r, "ref": b_r})
+        b_r = lignes[0]["ref"]
+        sp = idx_cl["US"].groupby(idx_cl.index.to_period("M")).last().pct_change().dropna() if "US" in idx_cl else None
+        if sp is not None:
+            sp.index = sp.index.to_timestamp("M")
+        print(f"  Tous les indices à parts égales  entr. : {fmt(stats_mensuelles(b_r[b_r.index < DEBUT_VALID]))}")
+        print(f"                                   valid.: {fmt(stats_mensuelles(b_r[b_r.index >= DEBUT_VALID]))}")
+        if sp is not None:
+            print(f"  S&P 500 seul                     valid.: {fmt(stats_mensuelles(sp[sp.index >= DEBUT_VALID]))}")
+        for x in sorted(lignes, key=lambda x: -(x["train"].get("sharpe") or -9))[:6]:
+            nom = f"{x['look'] // 21} mois, {x['n']} indice(s){', filtre MM200 (sinon liquidités)' if x['absolu'] else ''}"
+            print(f"    {nom:<48} entr. Sharpe {x['train']['sharpe']:5.2f} | VALID {fmt(x['valid'])}")
+        m_r = max(lignes, key=lambda x: x["train"].get("sharpe") or -9)
+        ref_v = stats_mensuelles(b_r[b_r.index >= DEBUT_VALID])
+        print(f"  ⇒ Retenu : {m_r['look'] // 21} mois, {m_r['n']} indice(s), filtre={m_r['absolu']} → "
+              f"{'BAT' if m_r['valid'].get('sharpe', 0) > ref_v.get('sharpe', 0) else 'NE BAT PAS'} la référence en validation, "
+              f"pire baisse {m_r['valid'].get('max_dd', 0) * 100:.1f} % vs {ref_v.get('max_dd', 0) * 100:.1f} %")
+        cum = (1 + m_r["serie"]).cumprod()
+        resultats["rotation"] = {"reglage": {k: m_r[k] for k in ("look", "n", "absolu")}, "train": m_r["train"],
+                                 "valid": m_r["valid"], "tout": m_r["tout"], "ref_valid": ref_v,
+                                 "courbe": {"dates": [str(d.date()) for d in cum.index], "strategie": [round(float(v), 4) for v in cum],
+                                            "reference": [round(float(v), 4) for v in (1 + b_r).cumprod().reindex(cum.index).ffill()]}}
+
     # ---- swing : variantes améliorées
     print("\n" + "=" * 100 + "\nSWING (trades de quelques jours, frais 0,3 % aller-retour)\n" + "=" * 100)
-    variantes = ["rebond", "rebond_regime", "rsi2_10", "rsi2_10_regime", "rsi2_5_regime", "rsi2_5_regime_stop"]
+    variantes = ["rebond", "rsi2_10", "rsi2_10_regime", "rsi2_5_regime", "rsi2_5_regime_stop",
+                 "rsi2_5_regime_mom", "rsi2_5_regime_mom_court", "rsi2_10_regime_mom", "rsi2_5_regime_mom_fraisx2"]
     for m, idx in sorted(indices.items()):
         tks = [t for t, v in univers.items() if v["marche"] == m and t in data]
         if len(tks) < 25 or idx not in data:
@@ -269,6 +310,15 @@ def main():
             f = lambda s: (f"{s['n']:5d} trades {s['reussite'] * 100:3.0f} % gagnants {s['moy'] * 100:+.2f} %/trade "
                            f"FP {s['fp'] or 0:.2f}") if s["n"] else "aucun trade"
             print(f"  {v:<22} entr. {f(st)} | VALID {f(sv)}")
+
+    print("\n--- Tous marchés confondus (validation 2019 → aujourd'hui) ---")
+    for v in variantes:
+        tous = [x for m in resultats["swing"].values() for x in [m[v]["valid"]] if x["n"]]
+        if tous:
+            n = sum(x["n"] for x in tous)
+            moy = sum(x["moy"] * x["n"] for x in tous) / n
+            reu = sum(x["reussite"] * x["n"] for x in tous) / n
+            print(f"  {v:<28} {n:6d} trades  {reu * 100:3.0f} % gagnants  {moy * 100:+.3f} %/trade")
 
     def propre(o):
         if isinstance(o, dict):
