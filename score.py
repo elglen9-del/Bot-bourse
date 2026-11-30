@@ -119,7 +119,8 @@ def calculer(fiche: dict, ctx: dict | None, rs: float | None, fond: dict | None,
         v, code = "Opportunité", "opportunite"
     elif fiche["statut"] == "formation":
         detail = {"rebond": "retournement pas encore confirmé", "cassure": "proche de son plus haut",
-                  "pullback": "reprise pas encore confirmée"}.get(fiche.get("strategie"), "signal en formation")
+                  "pullback": "reprise pas encore confirmée", "rsi2": "repli pas encore assez marqué",
+                  "gap": "bond récent, le point d'entrée idéal est passé"}.get(fiche.get("strategie"), "signal en formation")
         v, code = f"À surveiller ({detail})", "surveiller"
     else:
         v, code = "Pas de signal pour l'instant", "neutre"

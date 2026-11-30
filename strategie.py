@@ -245,7 +245,7 @@ class Gap(Strategie):
                    "que ces actions ont tendance à continuer de monter pendant plusieurs semaines (« dérive "
                    "post-annonce »). On achète à l'ouverture du lendemain ; si le cours revient sous le plus bas "
                    "du jour du bond, l'annonce est « digérée » et on sort.")
-    def __init__(self, seuil=0.05, vol=3.0, duree=20, sortie_mm10=True, tendance=False, ident="gap"):
+    def __init__(self, seuil=0.05, vol=3.0, duree=20, sortie_mm10=False, tendance=False, ident="gap"):
         self.seuil, self.vol, self.duree_max, self.sortie_sous_mm10, self.tendance = seuil, vol, duree, sortie_mm10, tendance
         self.id = ident
         self.sortie = (f"Stop sous le plus bas du jour du bond ; sortie dès que le cours clôture sous sa moyenne "
@@ -262,7 +262,10 @@ class Gap(Strategie):
             cond &= df["Close"] > df["SMA200"]
         df["Setup"] = cond
         df["Signal"] = cond
-        df["Formation"] = pd.Series(False, index=df.index)
+        # bond des 5 séances précédentes, cours toujours au-dessus du plus bas du jour du bond
+        bas_bond = df["Low"].where(cond).ffill(limit=5)
+        recent = cond.shift(1, fill_value=False).astype(int).rolling(5, min_periods=1).max().astype(bool)
+        df["Formation"] = recent & ~cond & (df["Close"] > bas_bond)
         return df
 
     def niveaux(self, d):
@@ -270,6 +273,8 @@ class Gap(Strategie):
         return stop, d["Close"] + 3 * d["ATR14"]
 
     def technique(self, df):
+        if not df["Signal"].iloc[-1] and df["Setup"].iloc[-6:].any():
+            df = df.iloc[: int(np.flatnonzero(df["Setup"].to_numpy())[-1]) + 1]   # note du jour du bond
         d = df.iloc[-1]
         prev = df["Close"].iloc[-2]
         rng = (d["High"] - d["Low"]) or np.nan
@@ -283,6 +288,12 @@ class Gap(Strategie):
     def pourquoi(self, df):
         d = df.iloc[-1]
         prev = df["Close"].iloc[-2]
+        if not d["Signal"]:
+            i = int(np.flatnonzero(df["Setup"].to_numpy())[-1])
+            b, p0 = df.iloc[i], df["Close"].iloc[i - 1]
+            return [f"Bond de {(b['Close'] / p0 - 1) * 100:+.1f} % le {df.index[i].strftime('%d/%m')} sur volume ×{b['Vol_ratio']:.1f}",
+                    f"Le signal d'achat était à l'ouverture suivante ; cours depuis : {(d['Close'] / b['Close'] - 1) * 100:+.1f} %",
+                    "Toujours au-dessus du plus bas du jour du bond : la dynamique tient"]
         return [f"Bond de {(d['Close'] / prev - 1) * 100:+.1f} % (ouverture {(d['Open'] / prev - 1) * 100:+.1f} %)",
                 f"Volume ×{d['Vol_ratio']:.1f} par rapport à la moyenne",
                 "Le cours a tenu son gain dans la séance (clôture dans la moitié haute)"]
