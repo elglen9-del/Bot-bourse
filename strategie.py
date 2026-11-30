@@ -414,9 +414,11 @@ def rentabilite(classe: dict, sid: str, marche: str) -> dict | None:
     """{"n", "rendement_moyen"} de référence pour juger une stratégie sur un marché :
     la validation longue si elle existe, sinon le backtest 3 ans."""
     s = classe.get(sid, {})
-    v = s.get("validation", {}).get(marche, {}).get("valid")
+    vv = s.get("validation", {}).get(marche, {})
+    v, t = vv.get("valid"), vv.get("train", {})
     if v and v.get("n"):
-        return {"n": v["n"], "rendement_moyen": v.get("moy"), "source": "validation 2019-2026"}
+        validee = v["n"] >= 100 and (v.get("moy") or 0) > 0 and (t.get("moy") or 0) > 0
+        return {"n": v["n"], "rendement_moyen": v.get("moy"), "source": "validation 2019-2026", "validee": validee}
     b = s.get("marches", {}).get(marche)
     if b and b.get("n"):
         return {"n": b["n"], "rendement_moyen": b.get("rendement_moyen"), "source": "backtest 3 ans"}

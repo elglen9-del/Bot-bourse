@@ -97,17 +97,23 @@ def calculer(fiche: dict, ctx: dict | None, rs: float | None, fond: dict | None,
         al.append("Cours déjà au-dessus de l'objectif moyen des analystes")
 
     perdante = bool(edge and edge.get("n", 0) >= 30 and (edge.get("rendement_moyen") or 0) <= 0)
+    non_validee = bool(edge and edge.get("validee") is False)
     fiche["strategie_perdante"] = perdante
+    fiche["strategie_validee"] = None if not edge or "validee" not in edge else bool(edge["validee"])
     if perdante and fiche["statut"] != "aucun":
         al.insert(0, f"Stratégie non rentable sur ce marché : {edge['rendement_moyen'] * 100:+.2f} % par trade "
                      f"en moyenne après frais ({edge.get('source', 'backtest')}, {edge['n']} trades). Signal à prendre avec prudence.")
+    elif non_validee and fiche["statut"] != "aucun":
+        al.insert(0, "Stratégie non validée sur ce marché : elle n'a pas été rentable à la fois sur 2011-2018 et sur 2019-2026.")
 
     # ---- verdict
     if synth and synth["grave"]:
         v, code = "Éviter : baisse liée à une mauvaise nouvelle", "eviter"
     elif j_res is not None and 0 <= j_res <= RESULTATS_BLOQUANTS:
         v, code = "Attendre la publication des résultats", "attendre"
-    elif fiche["statut"] == "confirme" and fiche["score"] >= 65 and not perdante:
+    elif fiche["statut"] == "confirme" and (perdante or non_validee):
+        v, code = "À surveiller (stratégie non validée sur ce marché)", "surveiller"
+    elif fiche["statut"] == "confirme" and fiche["score"] >= 65:
         v, code = "Opportunité forte", "forte"
     elif fiche["statut"] == "confirme":
         v, code = "Opportunité", "opportunite"
