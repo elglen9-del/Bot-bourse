@@ -48,6 +48,7 @@ Le Finder masque les dossiers commençant par un point : on crée donc ce fichie
    - Name : `NTFY_TOPIC`
    - Secret : ton sujet secret (le même que dans ntfy)
 4. *(Optionnel)* Même chose avec `FINNHUB_API_KEY` si tu as une clé gratuite finnhub.io.
+5. *(Optionnel)* Pour l'analyse IA des articles : secret `ANTHROPIC_API_KEY` avec une clé créée sur console.anthropic.com (facturée à l'usage).
 
 > Le sujet ntfy est comme un mot de passe : quiconque le connaît peut lire tes alertes.
 > Ne le mets jamais dans un fichier du dépôt, seulement dans le secret GitHub.

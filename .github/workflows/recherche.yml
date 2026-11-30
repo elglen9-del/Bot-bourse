@@ -1,4 +1,5 @@
 # Laboratoire : teste les stratégies sur ~15 ans de cours. Lancement manuel uniquement.
+# Les résultats sont enregistrés dans recherche_resultats.json (utilisé par le bot).
 name: Recherche
 
 on:
@@ -9,7 +10,7 @@ on:
         default: "paris us allemagne europe japon"
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: recherche
@@ -28,7 +29,10 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Recherche
         run: python recherche.py ${{ github.event.inputs.marches }}
-      - uses: actions/upload-artifact@v4
-        with:
-          name: recherche-resultats
-          path: recherche_resultats.json
+      - name: Enregistrer les résultats dans le dépôt
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add recherche_resultats.json
+          git commit -m "Résultats de recherche ($(date +%F))" || exit 0
+          git pull --rebase -q origin main && git push -q origin HEAD:main

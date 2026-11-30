@@ -47,7 +47,8 @@ def envoyer(titre: str, message: str, tags: list[str] | None = None, priorite: i
 
 
 def _px(x, marche):
-    return f"{x:,.2f}".replace(",", " ").replace(".", ",") + (" €" if marche == "Paris" else " $")
+    from univers import DEVISES
+    return f"{x:,.2f}".replace(",", " ").replace(".", ",") + " " + DEVISES.get(marche, "€")
 
 
 def evenements(resultats: list[dict], cle_titre) -> list[dict]:

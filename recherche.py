@@ -312,6 +312,34 @@ def main():
                            f"FP {s['fp'] or 0:.2f}") if s["n"] else "aucun trade"
             print(f"  {v:<22} entr. {f(st)} | VALID {f(sv)}")
 
+    # ---- règles exactes des stratégies du bot
+    from strategie import STRATEGIES, backtest
+    print("\n" + "=" * 100 + "\nSTRATÉGIES DU BOT (règles exactes utilisées dans l'app)\n" + "=" * 100)
+    resultats["bot"] = {sid: {} for sid in STRATEGIES}
+    for m, idx in sorted(indices.items()):
+        tks = [t for t, v in univers.items() if v["marche"] == m and t in data]
+        if len(tks) < 20 or idx not in data:
+            continue
+        ix = data[idx]["Close"]
+        regime = ix > ix.rolling(200).mean()
+        acc = {sid: [] for sid in STRATEGIES}
+        for t in tks:
+            base = ajouter_indicateurs(data[t])
+            base["SMA5"] = base["Close"].rolling(5).mean()
+            base["Regime"] = regime.reindex(base.index, method="ffill").fillna(False).astype(bool)
+            for sid, st in STRATEGIES.items():
+                acc[sid] += backtest(st.signaux(base.copy()), st)
+        print(f"\n--- {m} ({len(tks)} actions) ---")
+        for sid, st in STRATEGIES.items():
+            tr = [x["rendement"] for x in acc[sid] if x["date"] < DEBUT_VALID]
+            va = [x["rendement"] for x in acc[sid] if x["date"] >= DEBUT_VALID]
+            a, b = stats_trades(tr), stats_trades(va)
+            resultats["bot"][sid][m] = {"train": a, "valid": b}
+            f = lambda s: (f"{s['n']:5d} trades {s['reussite'] * 100:3.0f} % gagnants {s['moy'] * 100:+.2f} %/trade "
+                           f"FP {s['fp'] or 0:.2f}") if s["n"] else "aucun trade"
+            print(f"  {st.nom:<24} entr. {f(a)} | VALID {f(b)}")
+    resultats["date"] = time.strftime("%Y-%m-%d")
+
     print("\n--- Tous marchés confondus (validation 2019 → aujourd'hui) ---")
     for v in variantes:
         tous = [x for m in resultats["swing"].values() for x in [m[v]["valid"]] if x["n"]]

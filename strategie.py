@@ -39,7 +39,9 @@ def _recent(serie: pd.Series, n: int) -> pd.Series:
 
 class Strategie:
     id = nom = court = description = style = ""
+    sortie = "Vente au stop, à l'objectif ou à la durée maximale."
     duree_max = 10
+    sortie_mm5 = False   # True : sortie à la clôture dès que le cours repasse au-dessus de la MM5
 
     def signaux(self, df: pd.DataFrame) -> pd.DataFrame:
         raise NotImplementedError
@@ -56,7 +58,7 @@ class Strategie:
 
     def infos(self) -> dict:
         return {"id": self.id, "nom": self.nom, "court": self.court, "description": self.description,
-                "style": self.style, "duree_max": self.duree_max}
+                "style": self.style, "duree_max": self.duree_max, "sortie": self.sortie, "sortie_mm5": self.sortie_mm5}
 
 
 # ----------------------------------------------------------------------------- rebond
@@ -188,7 +190,51 @@ class Pullback(Strategie):
         return out
 
 
-STRATEGIES: dict[str, Strategie] = {s.id: s for s in (Rebond(), Cassure(), Pullback())}
+# ----------------------------------------------------------------------------- repli court RSI 2
+class Rsi2(Strategie):
+    id, nom, style = "rsi2", "Repli court (RSI 2)", "Retour à la moyenne, très court terme"
+    court = "Achète 1 à 3 jours de baisse dans une action solide, revend au premier rebond."
+    description = ("Validée par la recherche sur 15 ans (réglée sur 2011-2018, vérifiée sur 2019-2026). "
+                   "Conditions : marché en tendance haussière (indice au-dessus de sa MM200), action au-dessus "
+                   "de sa MM200 et en hausse sur 12 mois, et RSI 2 jours sous 5 (baisse courte et brutale). "
+                   "On achète à l'ouverture suivante et on revend dès que le cours repasse au-dessus de sa "
+                   "moyenne 5 jours. Gains petits mais fréquents : très sensible aux frais de courtage.")
+    sortie = ("Vendre à la clôture dès que le cours repasse au-dessus de sa moyenne 5 jours ; "
+              "stop de protection à −3 ATR ; au plus tard après 10 séances.")
+    duree_max = 10
+    sortie_mm5 = True
+
+    def signaux(self, df):
+        mom = df["Close"] / df["Close"].shift(252) - 1
+        base = (df["Close"] > df["SMA200"]) & (mom > 0) & df["Regime"] & (df["Valeur_echangee20"] >= LIQUIDITE_MIN)
+        df["Mom12"] = mom
+        df["Setup"] = base & (df["RSI2"] < 5)
+        df["Signal"] = df["Setup"]
+        df["Formation"] = base & (df["RSI2"] >= 5) & (df["RSI2"] < 15)
+        return df
+
+    def niveaux(self, d):
+        sma5 = d.get("SMA5", np.nan)
+        return d["Close"] - 3 * d["ATR14"], max(sma5 if sma5 == sma5 else d["Close"], d["Close"] + 0.5 * d["ATR14"])
+
+    def technique(self, df):
+        d = df.iloc[-1]
+        return {
+            "Intensité du repli": (c01((10 - d["RSI2"]) / 10), 15),
+            "Force sur 12 mois": (c01(d["Mom12"] / 0.3), 10),
+            "Tendance de fond": ((0.5 if d["Close"] > d["SMA200"] else 0) + (0.5 if d["SMA50"] > d["SMA200"] else 0), 10),
+            "Volatilité modérée": (1 - c01((d["ATR14"] / d["Close"] - 0.015) / 0.03), 5),
+        }
+
+    def pourquoi(self, df):
+        d = df.iloc[-1]
+        out = [f"RSI 2 jours à {d['RSI2']:.0f} (" + ("sous 5 : repli court et brutal" if d["RSI2"] < 5 else "proche du seuil de 5") + ")",
+               f"Action en hausse de {d['Mom12'] * 100:.0f} % sur 12 mois, au-dessus de sa MM200",
+               "Marché en tendance haussière (indice au-dessus de sa MM200)" if d["Regime"] else "Marché sous sa MM200"]
+        return out
+
+
+STRATEGIES: dict[str, Strategie] = {s.id: s for s in (Rsi2(), Rebond(), Cassure(), Pullback())}
 
 
 # ----------------------------------------------------------------------------- backtest
@@ -196,6 +242,7 @@ def backtest(df: pd.DataFrame, strat: Strategie) -> list[dict]:
     """df doit contenir les indicateurs et les colonnes de signaux de la stratégie."""
     trades = []
     o, h, l, c = (df[k].to_numpy() for k in ("Open", "High", "Low", "Close"))
+    sma5 = df["Close"].rolling(5).mean().to_numpy()
     signaux = np.flatnonzero(df["Signal"].fillna(False).to_numpy())
     libre, n = 0, len(df)
     for i in signaux:
@@ -212,7 +259,11 @@ def backtest(df: pd.DataFrame, strat: Strategie) -> list[dict]:
             if l[j] <= stop:                      # prudence : le stop passe avant l'objectif
                 resultat, sortie, j_fin = "stop", min(stop, o[j]), j
                 break
-            if h[j] >= objectif:
+            if strat.sortie_mm5:
+                if c[j] > sma5[j]:
+                    resultat, sortie, j_fin = "objectif", c[j], j
+                    break
+            elif h[j] >= objectif:
                 resultat, sortie, j_fin = "objectif", max(objectif, o[j]), j
                 break
         if resultat is None:
@@ -247,13 +298,16 @@ def stats_trades(trades: list[dict]) -> dict:
 
 
 # ----------------------------------------------------------------------------- analyse
-def analyser_action(ticker: str, df: pd.DataFrame, forcer: bool = False):
+def analyser_action(ticker: str, df: pd.DataFrame, forcer: bool = False, regime: pd.Series | None = None):
     """Analyse une action avec toutes les stratégies.
     Renvoie (fiches, trades_par_strategie). `forcer` : fiche neutre si aucune stratégie ne réagit."""
     df = df.dropna(subset=["Open", "High", "Low", "Close"])
     if len(df) < 220:
         return [], {}
     base = ajouter_indicateurs(df)
+    base["SMA5"] = base["Close"].rolling(5).mean()
+    base["Regime"] = (regime.reindex(base.index, method="ffill").fillna(False).astype(bool)
+                      if regime is not None else True)
     fiches, trades = [], {}
     for sid, strat in STRATEGIES.items():
         d_s = strat.signaux(base.copy())
@@ -306,6 +360,9 @@ def _fiche(ticker, df, strat: Strategie, statut, trades) -> dict:
         "objectif": round(float(objectif), 4),
         "rr": None if rr is None or rr != rr else round(float(rr), 2),
         "duree_max": strat.duree_max,
+        "sortie": strat.sortie,
+        "sortie_mm5": strat.sortie_mm5,
+        "sma5": None if pd.isna(d.get("SMA5", np.nan)) else round(float(d["SMA5"]), 4),
         "historique": hist,
         "alertes": alertes,
         "graph": {
@@ -318,24 +375,52 @@ def _fiche(ticker, df, strat: Strategie, statut, trades) -> dict:
 
 
 # ----------------------------------------------------------------------------- classement
-def classement(trades: dict[tuple[str, str], list[dict]]) -> dict:
-    """trades[(strategie, marché)] → statistiques et recommandation par marché.
+def classement(trades: dict[tuple[str, str], list[dict]], validation: dict | None = None) -> dict:
+    """Statistiques par stratégie et par marché, et recommandation.
 
-    Règle de recommandation : parmi les stratégies avec au moins MIN_TRADES_RECO trades
-    et un rendement moyen positif après frais, celle qui rapporte le plus par jour
-    d'immobilisation (on compare des stratégies de durées différentes)."""
+    Avec les résultats de la recherche (recherche_resultats.json, règles exactes sur ~15 ans) :
+    une stratégie est recommandée sur un marché si elle est rentable après frais à la fois
+    sur l'entraînement (2011-2018) et sur la validation (2019 → aujourd'hui), avec au moins
+    100 trades en validation ; on retient la plus rentable par trade en validation.
+    Sans ces résultats : règle de repli sur le backtest des 3 dernières années."""
     marches = sorted({m for _, m in trades})
-    out = {sid: {**s.infos(), "marches": {}, "recommandee": []} for sid, s in STRATEGIES.items()}
+    val = (validation or {}).get("bot", {})
+    out = {sid: {**s.infos(), "marches": {}, "validation": {}, "recommandee": [],
+                 "date_validation": (validation or {}).get("date")} for sid, s in STRATEGIES.items()}
     for m in marches:
-        meilleure, val = None, 0.0
+        meilleure, score_m = None, 0.0
         for sid in STRATEGIES:
             st = stats_trades(trades.get((sid, m), []))
             out[sid]["marches"][m] = st
-            if st["n"] >= MIN_TRADES_RECO and st["rendement_moyen"] > 0 and st["rendement_par_jour"] > val:
-                meilleure, val = sid, st["rendement_par_jour"]
+            v = val.get(sid, {}).get(m)
+            if v:
+                out[sid]["validation"][m] = v
+                tr, va = v.get("train", {}), v.get("valid", {})
+                ok = va.get("n", 0) >= 100 and (va.get("moy") or 0) > 0 and (tr.get("moy") or 0) > 0
+                crit = va.get("moy") or 0
+            elif not val:
+                ok = st["n"] >= MIN_TRADES_RECO and (st["rendement_moyen"] or 0) > 0
+                crit = st["rendement_par_jour"] or 0
+            else:
+                ok, crit = False, 0
+            if ok and crit > score_m:
+                meilleure, score_m = sid, crit
         if meilleure:
             out[meilleure]["recommandee"].append(m)
     return out
+
+
+def rentabilite(classe: dict, sid: str, marche: str) -> dict | None:
+    """{"n", "rendement_moyen"} de référence pour juger une stratégie sur un marché :
+    la validation longue si elle existe, sinon le backtest 3 ans."""
+    s = classe.get(sid, {})
+    v = s.get("validation", {}).get(marche, {}).get("valid")
+    if v and v.get("n"):
+        return {"n": v["n"], "rendement_moyen": v.get("moy"), "source": "validation 2019-2026"}
+    b = s.get("marches", {}).get(marche)
+    if b and b.get("n"):
+        return {"n": b["n"], "rendement_moyen": b.get("rendement_moyen"), "source": "backtest 3 ans"}
+    return None
 
 
 def stats_globales(trades: dict[tuple[str, str], list[dict]]) -> dict:

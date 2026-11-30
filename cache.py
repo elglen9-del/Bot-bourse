@@ -68,7 +68,7 @@ def fondamentaux(ticker: str, recuperer) -> dict | None:
     except Exception:  # noqa: BLE001
         tout = {}
     e = tout.get(ticker)
-    if e and time.time() - e["t"] < DUREE_FONDAMENTAUX:
+    if e and time.time() - e["t"] < DUREE_FONDAMENTAUX and "sante" in e["v"]:
         return e["v"]
     v = recuperer(ticker)
     return v
@@ -82,7 +82,7 @@ def enregistrer_fondamentaux(valeurs: dict[str, dict | None]):
         tout = {}
     t = time.time()
     for tk, v in valeurs.items():
-        if v and not (tout.get(tk) and t - tout[tk]["t"] < DUREE_FONDAMENTAUX):
+        if v and not (tout.get(tk) and t - tout[tk]["t"] < DUREE_FONDAMENTAUX and "sante" in tout[tk]["v"]):
             tout[tk] = {"t": t, "v": v}
     f.write_text(json.dumps(tout, ensure_ascii=False), encoding="utf-8")
 

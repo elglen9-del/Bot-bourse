@@ -130,7 +130,7 @@ footer summary{cursor:pointer;font-weight:600;color:var(--text-primary)}
 </header>
 <div class="tiles" id="tiles"></div>
 <div class="filters">
-  <div class="seg" id="f-marche"><button data-v="tous" class="on">Tous</button><button data-v="Paris">Paris</button><button data-v="US">US</button></div>
+  <div class="seg" id="f-marche"><button data-v="tous" class="on">Tous</button></div>
   <div class="seg" id="f-verdict"><button data-v="opp" class="on">Opportunités</button><button data-v="surv">À surveiller</button><button data-v="eviter">À éviter</button><button data-v="tous">Tout</button></div>
   <label>Score min <input type="range" id="f-score" min="0" max="90" step="5" value="0"><b id="f-score-v">0</b></label>
   <input type="search" id="f-q" placeholder="Rechercher une action…">
@@ -172,7 +172,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const fmtPct = (x, d=1) => x==null ? "–" : (x>0?"+":"") + (x*100).toFixed(d).replace(".", ",") + " %";
 const fmtNum = (x, d=1) => x==null ? "–" : x.toLocaleString("fr-FR",{maximumFractionDigits:d,minimumFractionDigits:d});
-const devise = o => o.marche === "Paris" ? " €" : " $";
+const devise = o => " " + ((DATA.devises && DATA.devises[o.marche]) || (o.marche === "US" ? "$" : "€"));
 const fmtPx = (x, o) => x==null ? "–" : x.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2}) + (o?devise(o):"");
 const fmtCap = x => x==null ? "–" : x>=1e12 ? fmtNum(x/1e12,1)+" T" : x>=1e9 ? fmtNum(x/1e9,1)+" Md" : fmtNum(x/1e6,0)+" M";
 const NEWS_LBL = {positif:"Positif", neutre:"Neutre", negatif:"Négatif", grave:"Mauvaise nouvelle"};
@@ -200,6 +200,7 @@ function init(){
     tiles.push([`${c.indice} · tendance ${c.regime}`, fmtPct(c.var_jour), `${fmtPct(c.var_1m)} sur 1 mois · ${c.au_dessus_mm200?"au-dessus":"sous"} MM200`]);
   $("#tiles").innerHTML = tiles.map(([k,v,h])=>`<div class="tile"><div class="k">${k}</div><div class="v">${v}</div><div class="h">${h}</div></div>`).join("");
   if (!nb("opp")) { etat.verdict = "tous"; segOn("#f-verdict","tous"); }
+  $("#f-marche").innerHTML += [...new Set(ops.map(o=>o.marche))].map(m=>`<button data-v="${m}">${m}</button>`).join("");
   for (const [id,key] of [["#f-marche","marche"],["#f-verdict","verdict"]])
     $(id).addEventListener("click", e => { const b=e.target.closest("button"); if(!b) return; etat[key]=b.dataset.v; segOn(id,b.dataset.v); rendre(); });
   $("#f-score").addEventListener("input", e => { etat.score=+e.target.value; $("#f-score-v").textContent=etat.score; rendre(); });

@@ -11,6 +11,7 @@ Usage :
 Le résultat est écrit dans dashboard.html (et opportunites.csv).
 """
 import argparse
+import re
 import copy
 import json
 import os
@@ -26,13 +27,14 @@ import pandas as pd
 
 import cache
 import fondamentaux as fd
+import ia
 import notif
 import shutil
 import news as nw
 import score
 import journal as jr
-from strategie import STRATEGIES, analyser_action, classement, stats_globales
-from univers import construire_univers
+from strategie import STRATEGIES, analyser_action, classement, rentabilite, stats_globales
+from univers import DEVISES, MARCHES, construire_univers
 
 ICI = Path(__file__).resolve().parent
 
@@ -114,6 +116,16 @@ def news_demo(tk, nom, rng) -> list[dict]:
 
 
 def fond_demo(cours, rng) -> dict:
+    f = fond_demo_brut(cours, rng)
+    f.update({"roe": float(rng.uniform(-0.05, 0.3)), "marge_operationnelle": float(rng.uniform(-0.05, 0.3)),
+              "ratio_liquidite": float(rng.uniform(0.6, 2.5)), "tresorerie": float(rng.uniform(1e8, 5e9)),
+              "dette_totale": float(rng.uniform(1e8, 8e9)), "flux_tresorerie_libre": float(rng.uniform(-2e8, 3e9)),
+              "chiffre_affaires": float(rng.uniform(1e9, 5e10)), "beta": float(rng.uniform(0.6, 1.6))})
+    f["sante"] = fd.sante(f)
+    return f
+
+
+def fond_demo_brut(cours, rng) -> dict:
     return {
         "secteur": rng.choice(["Industrie", "Technologie", "Consommation", "Santé", "Finance", "Énergie"]),
         "industrie": None, "capitalisation": float(rng.uniform(2e9, 2e11)),
@@ -169,6 +181,14 @@ def ecrire_csv(resultats: list[dict], chemin: Path):
     pd.DataFrame(lignes).to_csv(chemin, index=False, sep=";", encoding="utf-8-sig")
 
 
+def charger_validation() -> dict | None:
+    """Résultats du laboratoire de recherche (règles exactes testées sur ~15 ans)."""
+    try:
+        return json.loads((ICI / "recherche_resultats.json").read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return None
+
+
 # --------------------------------------------------------------------------- actions suivies
 def charger_suivi() -> list[str]:
     """Tickers de suivi.txt (un par ligne, # pour les commentaires)."""
@@ -185,6 +205,27 @@ def charger_suivi() -> list[str]:
 
 # --------------------------------------------------------------------------- web app
 FICHIERS_APP = ["index.html", "sw.js", "manifest.webmanifest", "apple-touch-icon.png", "icon-192.png", "icon-512.png"]
+
+
+def fichier_hist(tk: str) -> str:
+    return re.sub(r"[^A-Za-z0-9.\-]", "_", tk)
+
+
+def ecrire_historiques(donnees: dict, dossier: Path, jours: int = 780):
+    """Un fichier par action (3 ans de bougies journalières) pour les graphiques de l'app."""
+    d = dossier / "hist"
+    d.mkdir(parents=True, exist_ok=True)
+    r = lambda x: round(float(x), 4 if abs(x) < 20 else 2)
+    for tk, df in donnees.items():
+        try:
+            x = df.dropna(subset=["Open", "High", "Low", "Close"]).iloc[-jours:]
+            obj = {"t": tk, "d": [str(i.date()) for i in x.index],
+                   "o": [r(v) for v in x["Open"]], "h": [r(v) for v in x["High"]],
+                   "l": [r(v) for v in x["Low"]], "c": [r(v) for v in x["Close"]],
+                   "v": [int(v) if v == v else 0 for v in x["Volume"]]}
+            (d / f"{fichier_hist(tk)}.json").write_text(json.dumps(obj, separators=(",", ":")), encoding="utf-8")
+        except Exception as e:  # noqa: BLE001
+            print(f"  ! historique {tk} : {e}")
 
 
 def ecrire_site(payload: dict, dossier: Path):
@@ -219,13 +260,17 @@ def preparer(args) -> dict:
             univers.update({k: {"nom": v, "marche": "Paris"} for k, v in PARIS.items()})
         if "us" in args.marches:
             univers.update({k: {"nom": v, "marche": "US"} for k, v in US_SECOURS.items()})
+        import univers as U
+        for cle, liste in (("allemagne", U.ALLEMAGNE), ("europe", U.EUROPE), ("japon", U.JAPON)):
+            if cle in args.marches:
+                univers.update({k: {"nom": v, "marche": MARCHES[cle]} for k, v in liste.items()})
     else:
         univers = construire_univers(args.marches)
     suivi = charger_suivi()
     for tk in suivi:
         if tk not in univers:
             univers[tk] = {"nom": tk, "marche": "Paris" if tk.endswith((".PA", ".AS")) else "US"}
-    indices = [fd.INDICES[m] for m in ("Paris", "US") if m.lower() in args.marches]
+    indices = [fd.INDICES[MARCHES[k]] for k in args.marches if MARCHES[k] in fd.INDICES]
     print(f"    {len(univers)} actions dont {len(suivi)} suivies")
 
     print("2/3 Cours…")
@@ -241,12 +286,17 @@ def preparer(args) -> dict:
 
     print("3/3 Analyse technique (toutes stratégies)…")
     candidats, trades, prix = [], {}, {}
+    regimes = {}
+    for m, idx in fd.INDICES.items():
+        if idx in donnees:
+            ix = donnees[idx]["Close"].dropna()
+            regimes[m] = ix > ix.rolling(200).mean()
     for tk, df in donnees.items():
         if tk in indices:
             continue
         info = univers.get(tk, {"nom": tk, "marche": "?"})
         try:
-            fiches, tr = analyser_action(tk, df, forcer=tk in suivi)
+            fiches, tr = analyser_action(tk, df, forcer=tk in suivi, regime=regimes.get(info["marche"]))
         except Exception as e:  # noqa: BLE001
             print(f"  ! {tk} ignoré : {e}")
             continue
@@ -257,7 +307,7 @@ def preparer(args) -> dict:
             prix[tk] = [info["nom"], info["marche"], round(float(d["Close"].iloc[-1]), 4),
                         round(float(d["Close"].iloc[-1] / d["Close"].iloc[-2] - 1), 5),
                         round(float(d["High"].iloc[-1]), 4), round(float(d["Low"].iloc[-1]), 4),
-                        str(d.index[-1].date())]
+                        str(d.index[-1].date()), round(float(d["Close"].iloc[-5:].mean()), 4)]
         except Exception:  # noqa: BLE001
             pass
         rs = None
@@ -275,7 +325,7 @@ def preparer(args) -> dict:
     jr.mettre_a_jour(journal, donnees)
     return {
         "candidats": candidats, "ctx": ctx_marches, "global": stats_globales(trades),
-        "strategies": classement(trades), "prix": prix, "journal": journal,
+        "strategies": classement(trades, charger_validation()), "prix": prix, "journal": journal, "donnees": donnees,
         "nb_analysees": len(donnees) - len(indices), "scan_le": datetime.now(),
     }
 
@@ -323,14 +373,24 @@ def publier(etat: dict, args) -> Path:
     nb_nouv = cache.marquer_nouveautes([a for _, a in par_ticker.values()] + list(fil.values()), nw._cle) \
         if not args.sans_news else 0
 
+    syntheses = {tk: nw.synthese(arts) for tk, (_, arts) in par_ticker.items()} if not args.sans_news else {}
+    analyses = {} if args.sans_news or args.demo else ia.analyser(candidats, {tk: a for tk, (_, a) in par_ticker.items()})
     resultats = []
     for f, fond, arts in enrichis:
         try:
-            synth = nw.synthese(arts) if not args.sans_news else None
+            synth = dict(syntheses[f["ticker"]]) if f["ticker"] in syntheses else None
             if synth:
                 synth["nb_nouveaux"] = sum(a.get("nouveau", False) for a in arts)
+                a_ia = analyses.get(f["ticker"])
+                synth["source"] = "mots-clés"
+                if a_ia:  # l'analyse IA, plus fine, remplace celle par mots-clés
+                    synth.update({"sentiment": a_ia["sentiment"], "grave": a_ia["grave"], "ia": a_ia, "source": "IA"})
+                    if a_ia["grave"]:
+                        synth["titre_grave"] = a_ia.get("explication") or a_ia.get("resume") or synth.get("titre_grave")
+                    synth["etiquette"] = ("grave" if a_ia["grave"] else "positif" if a_ia["sentiment"] > 0.25
+                                          else "negatif" if a_ia["sentiment"] < -0.25 else "neutre")
             f["fondamentaux"], f["news"], f["news_synthese"] = fond, [dict(a) for a in arts[:12]], synth
-            edge = etat["strategies"].get(f["strategie"], {}).get("marches", {}).get(f["marche"])
+            edge = rentabilite(etat["strategies"], f["strategie"], f["marche"])
             score.calculer(f, etat["ctx"].get(f["marche"]), f.pop("_rs", None), fond, synth, edge)
             resultats.append(f)
         except Exception as e:  # noqa: BLE001
@@ -358,6 +418,7 @@ def publier(etat: dict, args) -> Path:
     payload = {
         "opportunites": resultats, "global": etat["global"], "marches": etat["ctx"], "fil": fil,
         "poids": score.POIDS, "sources": sources, "strategies": strategies, "prix": etat["prix"],
+        "devises": DEVISES,
         "journal": [e for e in journal if e["statut"] in ("en_attente", "en_cours")][-60:]
                    + [e for e in journal if e["statut"] not in ("en_attente", "en_cours")][-40:],
         "meta": {
@@ -375,6 +436,7 @@ def publier(etat: dict, args) -> Path:
     ecrire_csv(resultats, sortie.with_name("opportunites.csv"))
     if args.site:
         ecrire_site(payload, Path(args.site))
+        ecrire_historiques(etat["donnees"], Path(args.site))
         (Path(args.site) / "journal.json").write_text(
             json.dumps(nettoyer({"entrees": journal}), ensure_ascii=False), encoding="utf-8")
     if not args.demo:
@@ -386,10 +448,13 @@ def publier(etat: dict, args) -> Path:
     for sid, st in strategies.items():
         for m, x in st["marches"].items():
             if x["n"]:
-                print(f"    {st['nom']:<24} {m:<6} {x['n']:>5} trades  {x['taux_reussite']*100:4.0f} % gagnants  "
+                v = st.get("validation", {}).get(m, {}).get("valid", {})
+                if v.get("n"):
+                    print(f"    {st['nom']:<24} {m:<9} validation 15 ans : {v['n']:>5} trades {v['moy'] * 100:+.2f} %/trade"
+                          + ("  ← recommandée" if m in st["recommandee"] else ""))
+                print(f"    {st['nom']:<24} {m:<9} 3 ans : {x['n']:>5} trades  {x['taux_reussite']*100:4.0f} % gagnants  "
                       f"{x['rendement_moyen']*100:+.2f} %/trade  {x['rendement_par_jour']*100:+.3f} %/jour  "
-                      f"FP {x['facteur_profit'] or 0:.2f}  {x['duree_moy']:.1f} j"
-                      + ("  ← recommandée" if m in st["recommandee"] else ""))
+                      f"FP {x['facteur_profit'] or 0:.2f}  {x['duree_moy']:.1f} j")
     for r in resultats[:12]:
         print(f"  {r['score']:>3}/100  {r['ticker']:<9} {r['nom'][:24]:<24} {r['strategie']:<9} {r['verdict']}")
     ko = [s["nom"] for s in sources if s["ok"] == 0]
@@ -446,7 +511,7 @@ def verifier(args):
 # --------------------------------------------------------------------------- main
 def main():
     ap = argparse.ArgumentParser(description="Scanner d'opportunités « rebond sur survente »")
-    ap.add_argument("--marches", nargs="+", default=["paris", "us"], choices=["paris", "us"])
+    ap.add_argument("--marches", nargs="+", default=list(MARCHES), choices=list(MARCHES))
     ap.add_argument("--demo", action="store_true", help="données simulées, sans internet")
     ap.add_argument("--sans-news", action="store_true", help="sans news ni fondamentaux (plus rapide)")
     ap.add_argument("--live", type=int, default=0, metavar="MIN",

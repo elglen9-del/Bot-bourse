@@ -76,10 +76,37 @@ Le scan produit :
 **Quand le lancer ?** Les données sont journalières : lance-le après la clôture
 (Paris 17 h 35, New York 22 h heure de Paris) ou le matin avant l'ouverture.
 
+## Laboratoire de recherche
+
+`recherche.py` (workflow GitHub **Recherche**, lancement manuel) teste les stratégies sur
+~15 ans de cours : réglage jugé sur 2011-2018, verdict sur 2019 → aujourd'hui, frais déduits,
+comparaison avec l'achat de tout le marché. Il teste aussi le momentum mensuel et la rotation
+entre indices. Les résultats sont écrits dans `recherche_resultats.json`, que le bot utilise pour
+recommander (ou écarter) chaque stratégie par marché.
+
+## Santé financière (note A à E)
+
+Pour chaque action repérée : rentabilité, solidité du bilan, croissance, flux de trésorerie et
+valorisation, d'après les derniers chiffres publiés (Yahoo Finance). Elle compte pour moitié dans
+la partie « Fondamentaux » du score. Elle n'a pas pu être testée sur le passé (pas d'historique gratuit).
+
+## Analyse IA des articles (optionnelle)
+
+Ajoute le secret GitHub `ANTHROPIC_API_KEY` (clé créée sur console.anthropic.com, facturée à
+l'usage) : le bot fait lire les titres récents des actions importantes par Claude, qui renvoie
+tonalité, mauvaise nouvelle grave, résumé, catalyseurs, risques et explication du mouvement.
+Analyse refaite seulement quand de nouveaux articles paraissent, 25 actions maximum par passage.
+
+## Marchés
+
+Paris (CAC 40 + SBF 120), US (S&P 500), Allemagne (DAX 40), Europe (grandes valeurs zone euro :
+Pays-Bas, Italie, Espagne, Belgique, Finlande), Japon (grandes valeurs de Tokyo).
+
 ## Les stratégies
 
 | Stratégie | Style | Achat quand… | Stop / objectif | Durée max |
 |---|---|---|---|---|
+| **Repli court (RSI 2)** | retour à la moyenne très court | marché > MM200, action > MM200 et en hausse sur 12 mois, RSI 2 < 5 | stop −3 ATR / sortie dès que le cours repasse la MM5 | 10 séances |
 | **Rebond sur survente** | retour à la moyenne | cours > MM200, RSI 14 < 35 (ou RSI 2 < 10) et sous la bande de Bollinger basse, puis bougie de retournement | −1,5 ATR / MM20 (≥ +1 ATR) | 10 séances |
 | **Cassure de plus haut** | momentum | clôture au-dessus du plus haut de 55 séances, volume ≥ 1,3× la moyenne, MM50 > MM200 | −2 ATR / +3 ATR | 20 séances |
 | **Pull-back en tendance** | suivi de tendance | MM20 > MM50 > MM200 en hausse, repli jusqu'à la MM20 avec RSI 35-55, puis reprise | sous le plus bas 5 j / plus haut 20 j | 15 séances |

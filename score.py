@@ -37,14 +37,9 @@ def _fondamentaux(f: dict | None, cours: float) -> float:
     else:
         cons = 0.4
     pot = c01((f["objectif_analystes"] / cours - 1) / 0.25) if f["objectif_analystes"] else 0.4
-    q = 0.0
-    m = f["marge_nette"]
-    q += 0.4 if m is not None and m > 0.08 else 0.2 if m is not None and m > 0 else 0.1 if m is None else 0
-    d = f["dette_capitaux"]
-    q += 0.3 if d is not None and d < 100 else 0.15 if d is None else 0
-    g = f["croissance_ca"]
-    q += 0.3 if g is not None and g > 0 else 0.15 if g is None else 0
-    return (cons + pot + q) / 3
+    s = (f.get("sante") or {}).get("score")
+    q = s / 100 if s is not None else 0.45
+    return 0.25 * cons + 0.25 * pot + 0.5 * q      # la santé financière compte pour moitié
 
 
 def _news(s: dict | None, f: dict | None) -> float:
@@ -95,6 +90,9 @@ def calculer(fiche: dict, ctx: dict | None, rs: float | None, fond: dict | None,
         al.append("Marché global en tendance baissière : les rebonds sont moins fiables")
     if fond and fond.get("vad_flottant") and fond["vad_flottant"] > 0.15:
         al.append(f"Ventes à découvert élevées ({fond['vad_flottant']*100:.0f} % du flottant)")
+    note = ((fond or {}).get("sante") or {}).get("note")
+    if note in ("D", "E"):
+        al.append(f"Santé financière fragile (note {note}) : " + ", ".join(fond["sante"]["faibles"][:2] or ["voir le détail"]))
     if fond and fond.get("objectif_analystes") and fond["objectif_analystes"] < fiche["cours"]:
         al.append("Cours déjà au-dessus de l'objectif moyen des analystes")
 
@@ -102,7 +100,7 @@ def calculer(fiche: dict, ctx: dict | None, rs: float | None, fond: dict | None,
     fiche["strategie_perdante"] = perdante
     if perdante and fiche["statut"] != "aucun":
         al.insert(0, f"Stratégie non rentable sur ce marché : {edge['rendement_moyen'] * 100:+.2f} % par trade "
-                     f"en moyenne après frais sur 3 ans ({edge['n']} trades). Signal à prendre avec prudence.")
+                     f"en moyenne après frais ({edge.get('source', 'backtest')}, {edge['n']} trades). Signal à prendre avec prudence.")
 
     # ---- verdict
     if synth and synth["grave"]:

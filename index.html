@@ -166,6 +166,10 @@ h1{font-size:28px;font-weight:700;margin:0;letter-spacing:-.02em}
 .mk{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:13px;padding:5px 0;border-top:1px solid var(--grid);font-variant-numeric:tabular-nums}
 .mk b{min-width:44px}
 .mk span{color:var(--text-secondary)}.mk span.pos{color:var(--good)}.mk span.neg{color:var(--critical)}
+.mini{flex-wrap:wrap}
+.ctrl-g{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.ctrl-g .mini{margin-bottom:0;gap:4px}
+.ctrl-g .mini button{padding:4px 9px}
 .tbl{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums;margin-top:8px}
 .tbl th{font-weight:500;color:var(--text-secondary);text-align:right;padding:4px 3px;font-size:11.5px}
 .tbl td{text-align:right;padding:5px 3px;border-top:1px solid var(--grid)}
@@ -230,7 +234,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const pct = (x,d=1) => x==null||isNaN(x) ? "–" : (x>0?"+":"") + (x*100).toFixed(d).replace(".",",") + " %";
 const num = (x,d=1) => x==null||isNaN(x) ? "–" : Number(x).toLocaleString("fr-FR",{minimumFractionDigits:d,maximumFractionDigits:d});
-const devM = m => m==="Paris" ? " €" : " $";
+const devM = m => " " + ((D && D.devises && D.devises[m]) || (m==="US" ? "$" : "€"));
 const dev = o => devM(o.marche);
 const px = (x,o) => x==null ? "–" : num(x,2) + (o?dev(o):"");
 const argent = (x,m) => x==null ? "–" : (x>0?"+":"") + num(x,2) + devM(m);
@@ -277,6 +281,11 @@ function majTexte(){
 function tout(){
   majTexte();
   $("#chips").innerHTML = Object.values(D.marches||{}).map(c=>`<div class="chip">${c.indice} <b class="${c.var_jour>=0?"pos":"neg"}">${pct(c.var_jour)}</b> · tendance ${c.regime}</div>`).join("");
+  const ms = [...new Set(D.opportunites.map(o=>o.marche))];
+  if (!["tous",...ms].includes(etat.m)) etat.m = "tous";
+  $("#mini-m").innerHTML = ["tous",...ms].map(m=>`<button data-v="${m}" class="${etat.m===m?"on":""}">${m==="tous"?"Tous":m}</button>`).join("")
+    + `<button id="f-saines" class="${sainesSeules?"on":""}" style="margin-left:auto">Santé A-B</button>`;
+  $("#f-saines").onclick = e => { e.stopPropagation(); sainesSeules = !sainesSeules; ecrire("saines", sainesSeules); tout(); };
   const A = actives(), n = k => A.filter(o=>GR[k].includes(o.verdict_code)).length;
   document.querySelectorAll("#seg-v button").forEach(b => b.textContent = {opp:"Opportunités",surv:"À surveiller",eviter:"À éviter"}[b.dataset.v] + ` ${n(b.dataset.v)}`);
   const nouv = Object.values(D.fil||{}).flat().filter(a=>a.nouveau).length;
@@ -293,26 +302,35 @@ function carte(o){
   return `<button class="carte" data-id="${esc(o.id)}">${anneau(o.score)}
     <div class="c1"><div class="nm">${esc(o.nom)}</div>
       <div class="tk">${o.ticker} · <span class="strat-tag">${esc(nomStrat(o.strategie))}</span>${favoris.includes(o.ticker)||o.suivi?" · ★":""}</div>
-      <div class="lig"><span class="pill v-${o.verdict_code}">${VC[o.verdict_code]}</span>${s?`<span class="pill n-${s.etiquette}">${NEWS[s.etiquette]}</span>`:""}${s?.nb_nouveaux?`<span class="nv">+${s.nb_nouveaux} news</span>`:""}</div></div>
+      <div class="lig"><span class="pill v-${o.verdict_code}">${VC[o.verdict_code]}</span>${noteSante(o)}${s?`<span class="pill n-${s.etiquette}">${NEWS[s.etiquette]}</span>`:""}${s?.nb_nouveaux?`<span class="nv">+${s.nb_nouveaux} news</span>`:""}</div></div>
     <div class="c2"><div class="px">${px(o.cours,o)}</div><div class="${o.var_jour>=0?"pos":"neg"}" style="font-size:13px">${pct(o.var_jour)}</div>
       ${o.statut!=="aucun"?`<div class="tk">obj. ${pct(o.objectif/o.cours-1,0)}</div>`:""}</div></button>`;
 }
+function noteSante(o){
+  const n = o.fondamentaux?.sante?.note; if (!n) return "";
+  const st = {A:"good",B:"good",C:"neutral",D:"warning",E:"critical"}[n];
+  return `<span class="pill" style="background:var(--${st}-bg, var(--neutral-bg));color:var(--${st})">Santé ${n}</span>`;
+}
+let sainesSeules = lire("saines", false);
 function brancher(el){ el.querySelectorAll(".carte").forEach(b => b.onclick = () => ouvrir(b.dataset.id)); }
 function signaux(){
-  const L = actives().filter(o => GR[etat.v].includes(o.verdict_code) && (etat.m==="tous"||o.marche===etat.m));
+  const L = actives().filter(o => GR[etat.v].includes(o.verdict_code) && (etat.m==="tous"||o.marche===etat.m)
+    && (!sainesSeules || ["A","B"].includes(o.fondamentaux?.sante?.note)));
   const off = stratsOff.length ? `<p class="p">${stratsOff.length} stratégie(s) masquée(s) dans l'onglet Stratégies.</p>` : "";
   $("#liste").innerHTML = (L.length ? L.map(carte).join("") : `<div class="vide">Rien dans cette catégorie pour l'instant.</div>`) + off;
   brancher($("#liste"));
 }
 
 /* ------------------------------------------------------------------ positions */
-function cours(t){ const p = D?.prix?.[t]; return p ? {nom:p[0], marche:p[1], close:p[2], var:p[3], haut:p[4], bas:p[5], date:p[6]} : null; }
+function cours(t){ const p = D?.prix?.[t]; return p ? {nom:p[0], marche:p[1], close:p[2], var:p[3], haut:p[4], bas:p[5], date:p[6], sma5:p[7]} : null; }
 function etatPosition(p){
   const c = cours(p.ticker), last = c?.close ?? p.prix;
   const pnl = (last - p.prix) * p.quantite, pnlp = last/p.prix - 1;
   const al = [];
   if (c && p.stop && (c.bas <= p.stop || last <= p.stop)) al.push(["critical","Stop touché : envisage de vendre"]);
   if (c && p.objectif && (c.haut >= p.objectif || last >= p.objectif)) al.push(["good","Objectif atteint : envisage de prendre ton gain"]);
+  const sm = D?.strategies?.[p.strategie];
+  if (c && sm?.sortie_mm5 && c[`sma5`] != null && last > c.sma5) al.push(["good","Signal de sortie : le cours a repassé sa moyenne 5 jours"]);
   const jours = Math.floor((Date.now() - new Date(p.date)) / 864e5 * 5/7);
   const dmax = D?.strategies?.[p.strategie]?.duree_max;
   if (dmax && jours >= dmax) al.push(["warning",`Durée prévue dépassée (~${jours} séances sur ${dmax})`]);
@@ -326,7 +344,7 @@ function vuePositions(){
   if (etat.p === "suivies") return vueSuivies();
   const parDev = {};
   positions.forEach(p => { const e = etatPosition(p), m = p.marche; parDev[m] = parDev[m] || {inv:0,val:0}; parDev[m].inv += p.prix*p.quantite; parDev[m].val += e.last*p.quantite; });
-  const resume = Object.entries(parDev).map(([m,v]) => `<div><div class="k">${m==="Paris"?"Positions en €":"Positions en $"}</div><div class="v ${v.val>=v.inv?"pos":"neg"}">${argent(v.val-v.inv,m)}</div><div class="k">${pct(v.val/v.inv-1)} · investi ${num(v.inv,0)}${devM(m)}</div></div>`).join("");
+  const resume = Object.entries(parDev).map(([m,v]) => `<div><div class="k">Positions ${m}${devM(m)}</div><div class="v ${v.val>=v.inv?"pos":"neg"}">${argent(v.val-v.inv,m)}</div><div class="k">${pct(v.val/v.inv-1)} · investi ${num(v.inv,0)}${devM(m)}</div></div>`).join("");
   const cartes = positions.map((p,i) => {
     const e = etatPosition(p);
     const lo = p.stop ?? p.prix*0.9, hi = p.objectif ?? p.prix*1.1, pos = x => Math.max(0, Math.min(100, (x-lo)/(hi-lo)*100));
@@ -385,7 +403,7 @@ function formPosition(i, pre){
     <label class="champ"><span>Objectif${devM(v.marche)}</span><input id="f-obj" type="number" inputmode="decimal" step="any" value="${v.objectif??""}"></label></div>
     <label class="champ"><span>Date d'achat</span><input id="f-date" type="date" value="${v.date}"></label>
     <button class="btn" id="f-ok">${ex?"Enregistrer":"Ajouter la position"}</button>
-    ${ex?`<button class="btn sec" id="f-vendre">Clôturer (j'ai vendu)</button><button class="btn dang" id="f-suppr">Supprimer</button>`:""}`);
+    ${ex?`<button class="btn sec" id="f-fiche">Voir la fiche et le graphique</button><button class="btn sec" id="f-vendre">Clôturer (j'ai vendu)</button><button class="btn dang" id="f-suppr">Supprimer</button>`:""}`);
   $("#f-ok").onclick = () => {
     const p = {...v, prix:+$("#f-prix").value, quantite:+$("#f-qte").value, stop:$("#f-stop").value?+$("#f-stop").value:null, objectif:$("#f-obj").value?+$("#f-obj").value:null, date:$("#f-date").value};
     if (!(p.prix>0) || !(p.quantite>0)) { alerteChamp("Indique un prix et une quantité."); return; }
@@ -395,6 +413,7 @@ function formPosition(i, pre){
   };
   if (ex) {
     $("#f-vendre").onclick = () => formVente(i);
+    $("#f-fiche").onclick = () => { fermerFeuille(); const f = D.opportunites.find(o=>o.ticker===ex.ticker); ouvrir(f ? f.id : "t:"+ex.ticker); };
     $("#f-suppr").onclick = () => { if (confirm("Supprimer cette position sans l'enregistrer dans l'historique ?")) { positions.splice(i,1); ecrire("positions", positions); fermerFeuille(); vuePositions(); } };
   }
 }
@@ -425,6 +444,8 @@ function strategies(){
       ${Object.entries(s.marches||{}).filter(([m,st])=>st.n>=30&&st.rendement_moyen<=0).map(([m])=>`<span class="reco" style="background:var(--critical-bg);color:var(--critical)">Non rentable · ${m}</span> `).join("")}</div>
         <label class="inter"><input type="checkbox" data-s="${s.id}" ${on?"checked":""}><span></span></label></div>
       <p class="p" style="margin:8px 0 0">${esc(s.court)}</p>
+      ${Object.keys(s.validation||{}).length?`<div class="sous">Validation longue : réglée sur 2011-2018, vérifiée sur 2019-2026</div>
+      ${Object.entries(s.validation).map(([m,v])=>{ const a=v.train||{}, b=v.valid||{}; return `<div class="mk"><b>${m}</b>${b.n?`<span class="${b.moy>0?"pos":"neg"}">${pct(b.moy,2)} / trade</span><span>${b.n} trades</span><span>${Math.round(b.reussite*100)} % gagnants</span><span>(2011-18 : <span class="${(a.moy||0)>0?"pos":"neg"}">${pct(a.moy,2)}</span>)</span>`:"<span>pas de trade</span>"}</div>`; }).join("")}`:""}
       <div class="sous">Backtest sur 3 ans, frais déduits</div>
       ${Object.entries(s.marches||{}).map(([m,st])=>ligne(m,st)).join("")}
       <div class="sous">Suivi réel${r.depuis?" depuis le "+dateFr(r.depuis):""}</div>
@@ -436,7 +457,7 @@ function strategies(){
   $("#v-strategies").innerHTML = `
     <div class="bloc" style="margin-top:4px"><h3>Comment je les classe</h3>
       ${Object.values(D.strategies||{}).every(s=>!(s.recommandee||[]).length)?`<p class="p" style="color:var(--critical);font-weight:600">Aucune stratégie n'est rentable après frais sur 3 ans pour l'instant : leurs signaux sont affichés à titre indicatif et ne sont jamais classés « Opportunité forte ».</p>`:""}
-      <p class="p" style="margin:0">Chaque stratégie est rejouée sur 3 ans de cours de chaque marché, frais de ${num((D.global?.frais||0.003)*100,1)} % déduits par trade. Est recommandée, par marché, celle qui rapporte le plus <b>par jour d'immobilisation</b> parmi celles qui ont au moins 30 trades et un gain moyen positif. Le <b>suivi réel</b> mesure ensuite ce que deviennent les vrais signaux : c'est lui qui tranche avec le temps. Désactive une stratégie pour masquer ses signaux dans l'app.</p></div>
+      <p class="p" style="margin:0">Chaque stratégie est testée avec ses règles exactes sur environ 15 ans de cours, frais de ${num((D.global?.frais||0.003)*100,1)} % déduits par trade : réglage jugé sur 2011-2018, verdict sur 2019-2026, une période que le réglage n'a jamais vue. Elle n'est <b>recommandée</b> sur un marché que si elle gagne de l'argent sur les deux périodes. Le <b>suivi réel</b> mesure ensuite ce que deviennent les vrais signaux. Désactive une stratégie pour masquer ses signaux.</p></div>
     <div style="margin-top:12px">${cartes}</div>
     ${enCours.length?`<div class="bloc"><h3>Signaux suivis en réel · en cours</h3>${enCours.slice().reverse().map(lj).join("")}</div>`:""}
     ${clos.length?`<div class="bloc"><h3>Signaux suivis en réel · clôturés</h3>${clos.slice(0,25).map(lj).join("")}</div>`:""}`;
@@ -494,8 +515,9 @@ function infos(){
 /* ------------------------------------------------------------------ fiche */
 function trouver(id){ return D?.opportunites.find(x=>x.id===id) || D?.opportunites.find(x=>x.ticker===id); }
 function ouvrir(id, silencieux){
+  if (id && id.startsWith("t:")) return ficheSimple(id.slice(2), silencieux);
   const o = trouver(id);
-  if (!o) return;
+  if (!o) { if (cours(id)) ficheSimple(id, silencieux); return; }
   etat.sel = o.id;
   if (!silencieux && location.hash !== "#"+encodeURIComponent(o.id)) history.pushState(null, "", "#"+encodeURIComponent(o.id));
   const f = o.fondamentaux, s = o.news_synthese, h = o.historique, st = VS[o.verdict_code], strat = D.strategies?.[o.strategie];
@@ -515,13 +537,25 @@ function ouvrir(id, silencieux){
     </div>
     ${o.statut!=="aucun"?`<button class="btn" id="achete">J'ai acheté cette action</button>`:""}
     ${strat?`<div class="bloc"><h3>${esc(strat.nom)} · pourquoi ce signal</h3><ul class="pq">${(o.pourquoi||[]).map(x=>`<li>${esc(x)}</li>`).join("")}</ul>
+      <p class="p" style="margin:8px 0 0"><b>Règle de sortie :</b> ${esc(o.sortie||strat.sortie||"")}</p>
       ${autres.length?`<p class="p" style="margin:8px 0 0">Aussi repérée par : ${autres.map(x=>`<a href="#${encodeURIComponent(x.id)}">${esc(nomStrat(x.strategie))}</a>`).join(", ")}</p>`:""}</div>`:""}
-    <div class="bloc"><h3>Cours sur 6 mois</h3>
-      <div class="legend"><span><i style="background:var(--series-1)"></i>Cours</span><span><i style="background:var(--series-2)"></i>MM 20</span><span><i style="background:var(--series-3)"></i>MM 200</span><span><i style="border-top:2px dashed var(--critical)"></i>Stop</span><span><i style="border-top:2px dashed var(--good)"></i>Objectif</span></div>
-      <div class="chart" id="ch"></div></div>
-    ${s?`<div class="bloc"><h3>News · ${s.nb_7j} sur 7 jours</h3>${o.news.length?`<ul class="nl">${listeNews(o.news.slice(0,8))}</ul>`:`<p class="p">Aucun article récent.</p>`}</div>`:""}
+    <div class="bloc"><h3>Graphique</h3>${controlesGraphe()}
+      <div class="legend"><span><i style="background:var(--series-1)"></i>Cours</span><span><i style="background:var(--series-2)"></i>MM 20</span><span><i style="border-top:2px dashed var(--text-muted)"></i>MM 50</span><span><i style="background:var(--series-3)"></i>MM 200</span>${o.statut&&o.statut!=="aucun"?`<span><i style="border-top:2px dashed var(--critical)"></i>Stop</span><span><i style="border-top:2px dashed var(--good)"></i>Objectif</span>`:""}</div>
+      <div class="chart" id="ch"><p class="p">Chargement…</p></div><div class="tk" id="g-perf" style="margin-top:4px"></div></div>
+    ${s?.ia?`<div class="bloc"><h3>Analyse IA des articles</h3>
+      <p class="p" style="margin:0 0 6px;color:var(--text-primary)">${esc(s.ia.resume||"")}</p>
+      ${s.ia.explication?`<p class="p" style="margin:0 0 6px"><b>Pourquoi ça bouge :</b> ${esc(s.ia.explication)}</p>`:""}
+      ${(s.ia.catalyseurs||[]).length?`<p class="p" style="margin:6px 0 2px"><b>Catalyseurs</b></p><ul class="pq">${s.ia.catalyseurs.map(x=>`<li class="pos">${esc(x)}</li>`).join("")}</ul>`:""}
+      ${(s.ia.risques||[]).length?`<p class="p" style="margin:6px 0 2px"><b>Risques</b></p><ul class="pq">${s.ia.risques.map(x=>`<li class="neg">${esc(x)}</li>`).join("")}</ul>`:""}
+      <p class="p" style="margin:6px 0 0;font-size:12px">Résumé généré par une IA à partir des titres de presse : vérifie dans les articles.</p></div>`:""}
+    ${s?`<div class="bloc"><h3>News · ${s.nb_7j} sur 7 jours${s.source?" · tonalité par "+esc(s.source):""}</h3>${o.news.length?`<ul class="nl">${listeNews(o.news.slice(0,8))}</ul>`:`<p class="p">Aucun article récent.</p>`}</div>`:""}
     <div class="bloc"><h3>Détail du score</h3><div class="bd">${Object.entries(o.detail_score).map(([k,v])=>`<span>${k}</span><i><b style="width:${v.points/v.max*100}%"></b></i><span>${v.points}/${v.max}</span>`).join("")}</div>
       ${o.technique_parts?`<p class="p" style="margin:10px 0 4px">Détail technique :</p><div class="bd">${Object.entries(o.technique_parts).map(([k,[v,p]])=>`<span style="font-size:12px">${esc(k)}</span><i><b style="width:${v*100}%"></b></i><span>${Math.round(v*p)}/${p}</span>`).join("")}</div>`:""}</div>
+    ${f?.sante?.criteres && Object.keys(f.sante.criteres).length?`<div class="bloc"><h3>Santé financière ${f.sante.note?"· note "+f.sante.note:"· données insuffisantes"}</h3>
+      <div class="bd">${Object.entries(f.sante.criteres).map(([k,v])=>`<span style="font-size:12.5px">${esc(k)}</span><i><b style="width:${v*100}%"></b></i><span>${Math.round(v*10)}/10</span>`).join("")}</div>
+      ${f.sante.forts.length?`<ul class="pq" style="margin-top:8px">${f.sante.forts.map(x=>`<li class="pos">${esc(x)}</li>`).join("")}</ul>`:""}
+      ${f.sante.faibles.length?`<ul class="pq">${f.sante.faibles.map(x=>`<li class="neg">${esc(x)}</li>`).join("")}</ul>`:""}
+      <p class="p" style="margin:6px 0 0;font-size:12px">D'après les derniers chiffres publiés. Cette note n'a pas pu être testée sur le passé.</p></div>`:""}
     ${f?`<div class="bloc"><h3>Fondamentaux & analystes</h3><div class="f3">
       <div><div class="k">Consensus</div><div class="v">${cons(f.consensus)}${f.nb_analystes?` <span class="tk">(${f.nb_analystes})</span>`:""}</div></div>
       <div><div class="k">Objectif analystes</div><div class="v">${px(f.objectif_analystes,o)} <span class="tk">${f.objectif_analystes?pct(f.objectif_analystes/o.cours-1,0):""}</span></div></div>
@@ -532,59 +566,136 @@ function ouvrir(id, silencieux){
     </div></div>`:""}
     <div class="bloc"><h3>Historique de cette stratégie sur ${esc(o.nom)}</h3><p class="p" style="margin:0">${h.n?`${h.n} signaux sur 3 ans · ${Math.round(h.taux_reussite*100)} % gagnants · ${pct(h.rendement_moyen,2)} en moyenne après frais`:"Aucun signal passé comparable."}</p></div>`;
   const b = $("#achete"); if (b) b.onclick = () => formPosition(null, {ticker:o.ticker, fiche:o});
+  brancherControles(o);
+  $("#fiche").classList.add("on"); $("#fiche").setAttribute("aria-hidden","false");
+  if (!silencieux) $("#fiche").scrollTop = 0;
+  requestAnimationFrame(() => graphe(o));
+}
+function ficheSimple(t, silencieux){
+  const c = cours(t); if (!c) return;
+  const o = {id:"t:"+t, ticker:t, nom:c.nom, marche:c.marche, cours:c.close, var_jour:c.var, statut:"aucun"};
+  etat.sel = o.id;
+  if (!silencieux && location.hash !== "#"+encodeURIComponent(o.id)) history.pushState(null, "", "#"+encodeURIComponent(o.id));
+  const pos = positions.findIndex(p=>p.ticker===t);
+  etoile();
+  $("#fc").innerHTML = `<h2>${esc(o.nom)}</h2><div class="tk">${t} · ${o.marche} · cours au ${new Date(c.date).toLocaleDateString("fr-FR")}</div>
+    <div class="verdict" style="background:var(--neutral-bg);color:var(--text-secondary)">Aucun signal aujourd'hui</div>
+    <div class="grille"><div><div class="k">Cours</div><div class="v">${px(o.cours,o)}</div><div class="s ${o.var_jour>=0?"pos":"neg"}">${pct(o.var_jour)} aujourd'hui</div></div>
+      <div><div class="k">Plus haut / bas du jour</div><div class="v">${num(c.haut,2)} / ${num(c.bas,2)}</div></div></div>
+    <button class="btn ${pos>=0?"sec":""}" id="achete">${pos>=0?"Voir ma position":"J'ai acheté cette action"}</button>
+    <div class="bloc"><h3>Graphique</h3>${controlesGraphe()}
+      <div class="legend"><span><i style="background:var(--series-1)"></i>Cours</span><span><i style="background:var(--series-2)"></i>MM 20</span><span><i style="border-top:2px dashed var(--text-muted)"></i>MM 50</span><span><i style="background:var(--series-3)"></i>MM 200</span></div>
+      <div class="chart" id="ch"><p class="p">Chargement…</p></div><div class="tk" id="g-perf" style="margin-top:4px"></div></div>`;
+  $("#achete").onclick = () => pos>=0 ? formPosition(pos) : formPosition(null, {ticker:t});
+  brancherControles(o);
   $("#fiche").classList.add("on"); $("#fiche").setAttribute("aria-hidden","false");
   if (!silencieux) $("#fiche").scrollTop = 0;
   requestAnimationFrame(() => graphe(o));
 }
 function fermer(){ etat.sel = null; $("#fiche").classList.remove("on"); $("#fiche").setAttribute("aria-hidden","true"); }
 function etoile(){
-  const t = trouver(etat.sel)?.ticker, on = favoris.includes(t);
+  const t = trouver(etat.sel)?.ticker || (etat.sel||"").replace(/^t:/,""), on = favoris.includes(t);
   $("#etoile").innerHTML = `<svg viewBox="0 0 24 24" fill="${on?"var(--warning)":"none"}" stroke="${on?"var(--warning)":"var(--accent)"}" stroke-width="2" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg>`;
 }
 
-function graphe(o){
+/* ------------------------------------------------------------------ graphique avancé */
+const HIST = {};
+const nomFichier = t => t.replace(/[^A-Za-z0-9.\-]/g, "_");
+let vue = lire("vue_graphe", {h:"6M", type:"ligne"});
+const HORIZONS = {"1M":22, "3M":66, "6M":130, "1A":260, "3A":780};
+async function chargerHist(t){
+  if (HIST[t]) return HIST[t];
+  try { const r = await fetch(`hist/${nomFichier(t)}.json`); if (r.ok) { HIST[t] = await r.json(); return HIST[t]; } } catch {}
+  return null;
+}
+function moyenne(a, n){ const out = new Array(a.length).fill(null); let s = 0; for (let i=0;i<a.length;i++){ s += a[i]; if (i>=n) s -= a[i-n]; if (i>=n-1) out[i] = s/n; } return out; }
+function rsiSerie(c, n=14){
+  const out = new Array(c.length).fill(null); let g=0, p=0;
+  for (let i=1;i<c.length;i++){ const d=c[i]-c[i-1], up=Math.max(d,0), dn=Math.max(-d,0);
+    if (i<=n){ g+=up/n; p+=dn/n; if (i===n) out[i]=p?100-100/(1+g/p):100; }
+    else { g=(g*(n-1)+up)/n; p=(p*(n-1)+dn)/n; out[i]=p?100-100/(1+g/p):100; } }
+  return out;
+}
+function hebdo(h){ // regroupe par semaine (bougies lisibles sur les longues périodes)
+  const o={d:[],o:[],h:[],l:[],c:[],v:[]}; let cle=null;
+  h.d.forEach((d,i)=>{ const dt=new Date(d), lundi=new Date(dt); lundi.setDate(dt.getDate()-((dt.getDay()+6)%7)); const k=lundi.toISOString().slice(0,10);
+    if (k!==cle){ cle=k; o.d.push(d); o.o.push(h.o[i]); o.h.push(h.h[i]); o.l.push(h.l[i]); o.c.push(h.c[i]); o.v.push(h.v[i]); }
+    else { const j=o.d.length-1; o.d[j]=d; o.h[j]=Math.max(o.h[j],h.h[i]); o.l[j]=Math.min(o.l[j],h.l[i]); o.c[j]=h.c[i]; o.v[j]+=h.v[i]; } });
+  return o;
+}
+function controlesGraphe(){
+  return `<div class="ctrl-g"><div class="mini" id="g-h">${Object.keys(HORIZONS).map(k=>`<button data-v="${k}" class="${vue.h===k?"on":""}">${k}</button>`).join("")}</div>
+    <div class="mini" id="g-t"><button data-v="ligne" class="${vue.type==="ligne"?"on":""}">Courbe</button><button data-v="bougies" class="${vue.type==="bougies"?"on":""}">Bougies</button></div></div>`;
+}
+function brancherControles(o){
+  $("#g-h").onclick = e => { const b=e.target.closest("button"); if(!b) return; vue.h=b.dataset.v; ecrire("vue_graphe",vue); $("#g-h").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b)); dessiner(o); };
+  $("#g-t").onclick = e => { const b=e.target.closest("button"); if(!b) return; vue.type=b.dataset.v; ecrire("vue_graphe",vue); $("#g-t").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b)); dessiner(o); };
+}
+async function dessiner(o){
   const box = $("#ch"); if (!box) return;
-  const G = o.graph, n = G.dates.length, W = box.clientWidth || 340, H1 = 190, H2 = 64, gap = 16, top = 6, pr = 40;
+  let h = await chargerHist(o.ticker);
+  if (!h && o.graph) { const G=o.graph; h = {d:G.dates, o:G.close, h:G.close, l:G.close, c:G.close, v:G.close.map(()=>0)}; }
+  if (!h) { box.innerHTML = `<p class="p">Graphique indisponible hors ligne.</p>`; return; }
+  if ($("#ch") !== box) return;
+  const sma20 = moyenne(h.c,20), sma50 = moyenne(h.c,50), sma200 = moyenne(h.c,200), rs = rsiSerie(h.c);
+  const N = Math.min(HORIZONS[vue.h], h.c.length), deb = h.c.length - N;
+  let S = {d:h.d.slice(deb), o:h.o.slice(deb), h:h.h.slice(deb), l:h.l.slice(deb), c:h.c.slice(deb), v:h.v.slice(deb),
+           m20:sma20.slice(deb), m50:sma50.slice(deb), m200:sma200.slice(deb), rsi:rs.slice(deb)};
+  if (vue.type==="bougies" && N > 140) { // bougies hebdomadaires au-delà de ~6 mois
+    const w = hebdo(S), idx = []; let k=0; S.d.forEach((d,i)=>{ if (d===w.d[k]) { idx.push(i); k++; } });
+    S = {...w, m20:idx.map(i=>S.m20[i]), m50:idx.map(i=>S.m50[i]), m200:idx.map(i=>S.m200[i]), rsi:idx.map(i=>S.rsi[i]), hebdo:true};
+  }
+  const n = S.c.length, W = box.clientWidth || 340, H1 = 200, HV = 34, H2 = 58, gap = 14, top = 6, pr = 42;
   const H = top+H1+gap+H2+18;
-  const vals = [...G.close,...G.bb_haut,...G.bb_bas,...G.sma200,o.stop,o.objectif].filter(v=>v!=null);
-  let lo = Math.min(...vals), hi = Math.max(...vals); const mg=(hi-lo)*.05; lo-=mg; hi+=mg;
-  const x = i => i*(W-pr)/(n-1), y = v => top+(hi-v)/(hi-lo)*H1, y2 = v => top+H1+gap+(100-v)/100*H2;
-  const ch = (a,f) => { let d="",on=false; a.forEach((v,i)=>{ if(v==null){on=false;return;} d+=(on?"L":"M")+x(i).toFixed(1)+","+f(v).toFixed(1); on=true; }); return d; };
-  const idx = [...Array(n).keys()].filter(i=>G.bb_haut[i]!=null);
-  const band = idx.length ? "M"+idx.map(i=>`${x(i).toFixed(1)},${y(G.bb_haut[i]).toFixed(1)}`).join("L")+"L"+[...idx].reverse().map(i=>`${x(i).toFixed(1)},${y(G.bb_bas[i]).toFixed(1)}`).join("L")+"Z" : "";
+  const niveaux = o.statut && o.statut!=="aucun" ? [o.stop, o.objectif] : [];
+  const vals = [...(vue.type==="bougies"?[...S.h,...S.l]:S.c), ...S.m20, ...S.m200, ...niveaux].filter(v=>v!=null);
+  let lo = Math.min(...vals), hi = Math.max(...vals); const mg=(hi-lo)*.05||1; lo-=mg; hi+=mg;
+  const pas = (W-pr)/n, x = i => (i+0.5)*pas, y = v => top+(hi-v)/(hi-lo)*H1, y2 = v => top+H1+gap+(100-v)/100*H2;
+  const vmax = Math.max(...S.v, 1), yv = v => top+H1-(v/vmax)*HV;
+  const ch = a => { let d="",on=false; a.forEach((v,i)=>{ if(v==null){on=false;return;} d+=(on?"L":"M")+x(i).toFixed(1)+","+y(v).toFixed(1); on=true; }); return d; };
   const ticks = [0,1,2,3].map(k=>lo+(hi-lo)*k/3);
-  const mois = []; G.dates.forEach((d,i)=>{ if(i>0&&d.slice(5,7)!==G.dates[i-1].slice(5,7)) mois.push(i); });
-  const niv = (v,c) => `<line x1="0" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="${c}" stroke-width="1.5" stroke-dasharray="5 4"/>`;
-  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Cours et RSI de ${esc(o.nom)}">
+  const reperes = []; S.d.forEach((d,i)=>{ if (i===0) return; const p=S.d[i-1];
+    if (N>300 ? d.slice(0,4)!==p.slice(0,4) : N>40 ? d.slice(5,7)!==p.slice(5,7) : (new Date(d).getDay()<new Date(p).getDay())) reperes.push(i); });
+  const etiq = i => N>300 ? S.d[i].slice(0,4) : N>40 ? new Date(S.d[i]).toLocaleDateString("fr-FR",{month:"short"}) : new Date(S.d[i]).toLocaleDateString("fr-FR",{day:"numeric",month:"short"});
+  const bw = Math.max(1, Math.min(9, pas*0.65));
+  const corps = vue.type==="bougies" ? S.c.map((c,i)=>{ const up = c>=S.o[i], col = up?"var(--good)":"var(--critical)", y1=y(Math.max(c,S.o[i])), y0=y(Math.min(c,S.o[i]));
+      return `<line x1="${x(i)}" x2="${x(i)}" y1="${y(S.h[i])}" y2="${y(S.l[i])}" stroke="${col}" stroke-width="1"/><rect x="${x(i)-bw/2}" y="${y1}" width="${bw}" height="${Math.max(1,y0-y1)}" fill="${col}" rx="${bw>4?1:0}"/>`; }).join("")
+    : `<path d="${ch(S.c)}" fill="none" stroke="var(--series-1)" stroke-width="2"/>`;
+  const vol = S.v.map((v,i)=>`<rect x="${x(i)-Math.max(0.5,pas*0.35)}" y="${yv(v)}" width="${Math.max(1,pas*0.7)}" height="${top+H1-yv(v)}" fill="var(--text-muted)" opacity=".22"/>`).join("");
+  const niv = (v,c,t) => `<line x1="0" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="${c}" stroke-width="1.5" stroke-dasharray="5 4"/><text x="4" y="${y(v)-4}" font-size="10.5" font-weight="600" fill="${c}" paint-order="stroke" stroke="var(--surface-1)" stroke-width="3">${t}</text>`;
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Cours de ${esc(o.nom)} sur ${vue.h}">
     ${ticks.map(v=>`<line x1="0" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${W-pr+5}" y="${y(v)+4}" font-size="10.5" fill="var(--text-muted)">${v.toFixed(v<20?2:0)}</text>`).join("")}
-    ${mois.map(i=>`<text x="${x(i)}" y="${H-3}" font-size="10.5" fill="var(--text-muted)" text-anchor="middle">${new Date(G.dates[i]).toLocaleDateString("fr-FR",{month:"short"})}</text>`).join("")}
-    <path d="${band}" fill="var(--band)"/>
-    <path d="${ch(G.sma200,y)}" fill="none" stroke="var(--series-3)" stroke-width="2"/>
-    <path d="${ch(G.sma20,y)}" fill="none" stroke="var(--series-2)" stroke-width="2"/>
-    <path d="${ch(G.close,y)}" fill="none" stroke="var(--series-1)" stroke-width="2"/>
-    ${niv(o.stop,"var(--critical)")}${niv(o.objectif,"var(--good)")}
+    ${reperes.map(i=>`<text x="${x(i)}" y="${H-3}" font-size="10.5" fill="var(--text-muted)" text-anchor="middle">${etiq(i)}</text>`).join("")}
+    ${vol}
+    <path d="${ch(S.m200)}" fill="none" stroke="var(--series-3)" stroke-width="1.6"/>
+    <path d="${ch(S.m50)}" fill="none" stroke="var(--text-muted)" stroke-width="1.2" stroke-dasharray="3 3"/>
+    <path d="${ch(S.m20)}" fill="none" stroke="var(--series-2)" stroke-width="1.6"/>
+    ${corps}
+    ${niveaux.length?niv(o.stop,"var(--critical)","Stop")+niv(o.objectif,"var(--good)","Objectif"):""}
     <text x="0" y="${top+H1+gap-3}" font-size="10.5" fill="var(--text-secondary)">RSI 14</text>
     <rect x="0" y="${y2(30)}" width="${W-pr}" height="${y2(0)-y2(30)}" fill="var(--critical-bg)" opacity=".8"/>
     ${[30,70].map(v=>`<line x1="0" x2="${W-pr}" y1="${y2(v)}" y2="${y2(v)}" stroke="var(--grid)"/><text x="${W-pr+5}" y="${y2(v)+4}" font-size="10.5" fill="var(--text-muted)">${v}</text>`).join("")}
-    <path d="${ch(G.rsi14,y2)}" fill="none" stroke="var(--series-1)" stroke-width="2"/>
+    <path d="${S.rsi.map((v,i)=>v==null?"":`${i&&S.rsi[i-1]!=null?"L":"M"}${x(i).toFixed(1)},${y2(v).toFixed(1)}`).join("")}" fill="none" stroke="var(--series-1)" stroke-width="1.6"/>
     <line id="xh" y1="${top}" y2="${top+H1+gap+H2}" stroke="var(--text-muted)" style="display:none"/>
-    <circle id="xd" r="4.5" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2" style="display:none"/>
   </svg><div class="tip" id="tip"></div>`;
-  const tip = $("#tip"), xh = $("#xh"), xd = $("#xd");
+  const perf = S.c[n-1]/S.c[0]-1;
+  $("#g-perf").innerHTML = `${vue.h} : <b class="${perf>=0?"pos":"neg"}">${pct(perf)}</b>${S.hebdo?" · bougies hebdomadaires":""}`;
+  const tip = $("#tip"), xh = $("#xh");
   const montrer = cx => {
-    const rc = box.getBoundingClientRect(), p = (cx-rc.left)*W/rc.width;
-    const i = Math.max(0, Math.min(n-1, Math.round(p/((W-pr)/(n-1)))));
+    const rc = box.getBoundingClientRect(), p = (cx-rc.left)*W/rc.width, i = Math.max(0, Math.min(n-1, Math.floor(p/pas)));
     xh.setAttribute("x1",x(i)); xh.setAttribute("x2",x(i)); xh.style.display="";
-    if (G.close[i]!=null){ xd.setAttribute("cx",x(i)); xd.setAttribute("cy",y(G.close[i])); xd.style.display=""; }
-    tip.innerHTML = `<div style="color:var(--text-secondary)">${new Date(G.dates[i]).toLocaleDateString("fr-FR",{day:"numeric",month:"short"})}</div>
-      <div class="r"><span>Cours</span><b>${num(G.close[i],2)}</b></div><div class="r"><span>MM 20</span><b>${num(G.sma20[i],2)}</b></div><div class="r"><span>RSI</span><b>${num(G.rsi14[i],0)}</b></div>`;
+    const v = i ? S.c[i]/S.c[i-1]-1 : null;
+    tip.innerHTML = `<div style="color:var(--text-secondary)">${S.hebdo?"Semaine du ":""}${new Date(S.d[i]).toLocaleDateString("fr-FR",{day:"numeric",month:"short",year:"2-digit"})}</div>`
+      + (vue.type==="bougies" ? `<div class="r"><span>Ouv.</span><b>${num(S.o[i],2)}</b></div><div class="r"><span>Haut</span><b>${num(S.h[i],2)}</b></div><div class="r"><span>Bas</span><b>${num(S.l[i],2)}</b></div>` : "")
+      + `<div class="r"><span>Clôture</span><b>${num(S.c[i],2)}</b></div>${v!=null?`<div class="r"><span>Var.</span><b class="${v>=0?"pos":"neg"}">${pct(v)}</b></div>`:""}<div class="r"><span>RSI</span><b>${num(S.rsi[i],0)}</b></div>`;
     tip.style.display="block";
     const sx = x(i)*rc.width/W; tip.style.left = (sx > rc.width/2 ? sx - tip.offsetWidth - 10 : sx + 10) + "px";
   };
-  const cacher = () => { tip.style.display="none"; xh.style.display="none"; xd.style.display="none"; };
+  const cacher = () => { tip.style.display="none"; xh.style.display="none"; };
   box.onpointermove = e => montrer(e.clientX); box.onpointerdown = e => montrer(e.clientX);
   box.onpointerleave = cacher; box.onpointerup = e => { if (e.pointerType !== "mouse") setTimeout(cacher, 1800); };
 }
+function graphe(o){ dessiner(o); }
 
 /* ------------------------------------------------------------------ navigation */
 const TITRES = {signaux:"Signaux", positions:"Portefeuille", strategies:"Stratégies", actus:"Actualités", infos:"Infos"};
@@ -602,7 +713,7 @@ $("#mini-m").onclick = e => { const b=e.target.closest("button"); if(!b) return;
 $("#seg-p").onclick = e => { const b=e.target.closest("button"); if(!b) return; etat.p=b.dataset.v; document.querySelectorAll("#seg-p button").forEach(x=>x.classList.toggle("on",x===b)); vuePositions(); };
 $("#retour").onclick = () => { if (location.hash) history.back(); else fermer(); };
 $("#etoile").onclick = () => {
-  const t = trouver(etat.sel)?.ticker; if (!t) return;
+  const t = trouver(etat.sel)?.ticker || (etat.sel||"").replace(/^t:/,""); if (!t) return;
   favoris = favoris.includes(t) ? favoris.filter(x=>x!==t) : [...favoris, t];
   ecrire("favoris", favoris); etoile(); vuePositions(); signaux();
 };
