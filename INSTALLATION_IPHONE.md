@@ -42,11 +42,11 @@ Le Finder masque les dossiers commençant par un point : on crée donc ce fichie
 ## 5. Brancher les notifications
 
 1. Sur l'iPhone, installe l'app gratuite **ntfy** (App Store).
-2. Ouvre-la → **+** → sujet : `bot-bourse-7f96d9d82da1` → **Subscribe**.
+2. Ouvre-la → **+** → sujet : ton sujet secret (une suite difficile à deviner, ex. `bot-bourse-` suivi de 12 lettres et chiffres au hasard ; ne l'écris jamais dans un fichier du dépôt) → **Subscribe**.
    Autorise les notifications quand l'iPhone le demande.
 3. Sur GitHub : **Settings** → **Secrets and variables** → **Actions** → **New repository secret**.
    - Name : `NTFY_TOPIC`
-   - Secret : `bot-bourse-7f96d9d82da1`
+   - Secret : ton sujet secret (le même que dans ntfy)
 4. *(Optionnel)* Même chose avec `FINNHUB_API_KEY` si tu as une clé gratuite finnhub.io.
 
 > Le sujet ntfy est comme un mot de passe : quiconque le connaît peut lire tes alertes.
@@ -54,11 +54,35 @@ Le Finder masque les dossiers commençant par un point : on crée donc ce fichie
 
 ## 6. Premier lancement
 
-1. Onglet **Actions** du dépôt. Si GitHub le demande, clique **I understand my workflows, enable them**.
-2. À gauche **Bot Bourse** → bouton **Run workflow** → **Run workflow**.
-3. Attends 3 à 6 minutes (le premier passage télécharge 3 ans d'historique ; les suivants
-   prennent 1 à 2 minutes). Une coche verte = c'est en ligne.
-   Une croix rouge : clique dessus, puis sur l'étape en rouge pour voir l'erreur, et envoie-la-moi.
+**Ouvrir Actions.** Onglet **Actions** du dépôt. Si un bouton vert propose d'activer les
+workflows, clique dessus. **Bot Bourse** doit apparaître dans la colonne de gauche ; sinon,
+le fichier de l'étape 3 est mal nommé (il faut voir un dossier `.github` sur la page d'accueil du dépôt).
+
+**Lancer.** Clique **Bot Bourse** → bouton gris **Run workflow** à droite → laisse « Branch: main »
+→ bouton vert **Run workflow**. Une ligne avec un rond jaune apparaît (rafraîchis si besoin).
+
+**Suivre.** Clique la ligne, puis la case **scan** : les étapes passent du jaune au vert.
+Au 1er passage, compte 3 à 6 min, dont 2 à 5 min pour **Scan** (téléchargement de 3 ans de
+cours, news, notifications). Clique **Scan** pour voir le bot écrire en direct.
+
+**Réussi ?** Coche verte partout. Sur le résumé du passage, un lien
+`https://ton-pseudo.github.io/bot-bourse/` apparaît sous « scan » : c'est l'adresse de l'app.
+Ensuite le bot repasse seul toutes les 15 min (lun-ven, 8 h-23 h) ; **Run workflow** reste
+disponible pour forcer une mise à jour.
+
+**Croix rouge ?** Clique la ligne → **scan** → l'étape en rouge :
+
+| Message | Solution |
+|---|---|
+| `deploy` : « Get Pages site failed » / « Not Found » | Settings → Pages → Source : **GitHub Actions**, puis relancer |
+| « Branch "main" is not allowed to deploy to github-pages » | Settings → Environments → github-pages → ajouter `main` dans les branches autorisées |
+| Scan : « FileNotFoundError … app » | renvoyer le dossier `app` (Add file → Upload files) |
+| Scan : « ModuleNotFoundError » / fichier manquant | vérifier que tous les fichiers du zip sont présents |
+| Scan : « Too Many Requests » / « rate limit » | Yahoo limite GitHub : attendre le passage suivant |
+| Pas de bouton Run workflow | `bot.yml` n'est pas dans `.github/workflows/` |
+
+> Sur un dépôt public, GitHub met les passages automatiques en pause après 60 jours sans
+> modification du dépôt (un email te prévient) : Actions → Bot Bourse → **Enable workflow**.
 
 ## 7. Installer l'app sur l'iPhone
 
