@@ -104,7 +104,7 @@ def calculer(fiche: dict, ctx: dict | None, rs: float | None, fond: dict | None,
         al.insert(0, f"Stratégie non rentable sur ce marché : {edge['rendement_moyen'] * 100:+.2f} % par trade "
                      f"en moyenne après frais ({edge.get('source', 'backtest')}, {edge['n']} trades). Signal à prendre avec prudence.")
     elif non_validee and fiche["statut"] != "aucun":
-        al.insert(0, "Stratégie non validée sur ce marché : elle n'a pas été rentable à la fois sur 2011-2018 et sur 2019-2026.")
+        al.insert(0, "Stratégie non validée sur ce marché : elle n'a pas gagné au moins 0,10 % par trade à la fois sur 2011-2018 et sur 2019-2026.")
 
     # ---- verdict
     if synth and synth["grave"]:

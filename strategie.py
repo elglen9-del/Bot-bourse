@@ -21,6 +21,7 @@ FRAIS_ALLER_RETOUR = 0.003   # 0,3 % par trade (courtage + écart achat/vente), 
 LIQUIDITE_MIN = 5e6          # valeur échangée moyenne 20 j minimale (€ ou $)
 CHUTE_ALERTE = -0.08         # alerte si baisse > 8 % en une séance
 MIN_TRADES_RECO = 30         # nombre minimal de trades backtestés pour recommander une stratégie
+SEUIL_VALIDATION = 0.001     # gain moyen minimal par trade (après frais) sur CHAQUE période : marge de sécurité
 
 
 def c01(x) -> float:
@@ -450,9 +451,9 @@ def classement(trades: dict[tuple[str, str], list[dict]], validation: dict | Non
     """Statistiques par stratégie et par marché, et recommandation.
 
     Avec les résultats de la recherche (recherche_resultats.json, règles exactes sur ~15 ans) :
-    une stratégie est recommandée sur un marché si elle est rentable après frais à la fois
-    sur l'entraînement (2011-2018) et sur la validation (2019 → aujourd'hui), avec au moins
-    100 trades en validation ; on retient la plus rentable par trade en validation.
+    une stratégie est validée sur un marché si elle gagne au moins SEUIL_VALIDATION par trade
+    après frais à la fois sur l'entraînement (2011-2018) et sur la validation (2019 → aujourd'hui),
+    avec au moins 100 trades en validation ; on recommande la plus rentable en validation.
     Sans ces résultats : règle de repli sur le backtest des 3 dernières années."""
     marches = sorted({m for _, m in trades})
     val = (validation or {}).get("bot", {})
@@ -467,7 +468,8 @@ def classement(trades: dict[tuple[str, str], list[dict]], validation: dict | Non
             if v:
                 out[sid]["validation"][m] = v
                 tr, va = v.get("train", {}), v.get("valid", {})
-                ok = va.get("n", 0) >= 100 and (va.get("moy") or 0) > 0 and (tr.get("moy") or 0) > 0
+                ok = (va.get("n", 0) >= 100 and (va.get("moy") or 0) >= SEUIL_VALIDATION
+                      and (tr.get("moy") or 0) >= SEUIL_VALIDATION)
                 crit = va.get("moy") or 0
             elif not val:
                 ok = st["n"] >= MIN_TRADES_RECO and (st["rendement_moyen"] or 0) > 0
@@ -488,7 +490,8 @@ def rentabilite(classe: dict, sid: str, marche: str) -> dict | None:
     vv = s.get("validation", {}).get(marche, {})
     v, t = vv.get("valid"), vv.get("train", {})
     if v and v.get("n"):
-        validee = v["n"] >= 100 and (v.get("moy") or 0) > 0 and (t.get("moy") or 0) > 0
+        validee = (v["n"] >= 100 and (v.get("moy") or 0) >= SEUIL_VALIDATION
+                   and (t.get("moy") or 0) >= SEUIL_VALIDATION)
         return {"n": v["n"], "rendement_moyen": v.get("moy"), "source": "validation 2019-2026", "validee": validee}
     b = s.get("marches", {}).get(marche)
     if b and b.get("n"):

@@ -336,9 +336,9 @@ function signaux(){
   const L = actives().filter(o => GR[etat.v].includes(o.verdict_code) && (etat.m==="tous"||o.marche===etat.m)
     && (!sainesSeules || ["A","B"].includes(o.fondamentaux?.sante?.note)));
   const off = stratsOff.length ? `<p class="p">${stratsOff.length} stratégie(s) masquée(s) dans l'onglet Stratégies.</p>` : "";
-  const valid = Object.values(D.strategies||{}).flatMap(s => Object.entries(s.validation||{}).filter(([m,v])=>(v.valid?.n||0)>=100&&(v.valid?.moy||0)>0&&(v.train?.moy||0)>0).map(([m])=>`${s.nom} (${m})`));
+  const valid = Object.values(D.strategies||{}).flatMap(s => Object.entries(s.validation||{}).filter(([m,v])=>(v.valid?.n||0)>=100&&(v.valid?.moy||0)>=0.001&&(v.train?.moy||0)>=0.001).map(([m])=>`${s.nom} (${m})`));
   const vide = etat.v==="opp"
-    ? `<div class="vide">Aucun signal d'une stratégie validée aujourd'hui.<br><br>C'est normal : seules les stratégies rentables sur 2011-2018 <b>et</b> 2019-2026 alimentent cet onglet${valid.length?` (${valid.map(esc).join(", ")})`:""}, et elles ne donnent que quelques signaux par semaine. Les autres signaux sont dans « À surveiller ».</div>`
+    ? `<div class="vide">Aucun signal d'une stratégie validée aujourd'hui.<br><br>C'est normal : seules les stratégies rentables (au moins +0,10 % par trade) sur 2011-2018 <b>et</b> 2019-2026 alimentent cet onglet${valid.length?` (${valid.map(esc).join(", ")})`:""}, et elles ne donnent que quelques signaux par semaine. Les autres signaux sont dans « À surveiller ».</div>`
     : `<div class="vide">Rien dans cette catégorie pour l'instant.</div>`;
   $("#liste").innerHTML = (L.length ? L.map(carte).join("") : vide) + off;
   brancher($("#liste"));
@@ -480,7 +480,7 @@ function strategies(){
   $("#v-strategies").innerHTML = `
     <div class="bloc" style="margin-top:4px"><h3>Comment je les classe</h3>
       ${Object.values(D.strategies||{}).every(s=>!(s.recommandee||[]).length)?`<p class="p" style="color:var(--critical);font-weight:600">Aucune stratégie n'est rentable après frais sur 3 ans pour l'instant : leurs signaux sont affichés à titre indicatif et ne sont jamais classés « Opportunité forte ».</p>`:""}
-      <p class="p" style="margin:0">Chaque stratégie est testée avec ses règles exactes sur environ 15 ans de cours, frais de ${num((D.global?.frais||0.003)*100,1)} % déduits par trade : réglage jugé sur 2011-2018, verdict sur 2019-2026, une période que le réglage n'a jamais vue. Elle n'est <b>recommandée</b> sur un marché que si elle gagne de l'argent sur les deux périodes. Le <b>suivi réel</b> mesure ensuite ce que deviennent les vrais signaux. Désactive une stratégie pour masquer ses signaux.</p></div>
+      <p class="p" style="margin:0">Chaque stratégie est testée avec ses règles exactes sur environ 15 ans de cours, frais de ${num((D.global?.frais||0.003)*100,1)} % déduits par trade : réglage jugé sur 2011-2018, verdict sur 2019-2026, une période que le réglage n'a jamais vue. Elle n'est <b>validée</b> sur un marché que si elle gagne au moins 0,10 % par trade sur les deux périodes (marge de sécurité sur les frais). Le <b>suivi réel</b> mesure ensuite ce que deviennent les vrais signaux. Désactive une stratégie pour masquer ses signaux.</p></div>
     <div style="margin-top:12px">${cartes}</div>
     ${enCours.length?`<div class="bloc"><h3>Signaux suivis en réel · en cours</h3>${enCours.slice().reverse().map(lj).join("")}</div>`:""}
     ${clos.length?`<div class="bloc"><h3>Signaux suivis en réel · clôturés</h3>${clos.slice(0,25).map(lj).join("")}</div>`:""}`;
