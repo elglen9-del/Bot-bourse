@@ -84,6 +84,11 @@ comparaison avec l'achat de tout le marché. Il teste aussi le momentum mensuel 
 entre indices. Les résultats sont écrits dans `recherche_resultats.json`, que le bot utilise pour
 recommander (ou écarter) chaque stratégie par marché.
 
+## Radar de la semaine
+
+Onglet Signaux → Radar : les plus fortes hausses et baisses des 5 dernières séances sur toutes
+les actions suivies, avec la news qui les explique et le repérage des « gaps » sur fort volume.
+
 ## Santé financière (note A à E)
 
 Pour chaque action repérée : rentabilité, solidité du bilan, croissance, flux de trésorerie et
@@ -99,13 +104,14 @@ Analyse refaite seulement quand de nouveaux articles paraissent, 25 actions maxi
 
 ## Marchés
 
-Paris (CAC 40 + SBF 120), US (S&P 500), Allemagne (DAX 40), Europe (grandes valeurs zone euro :
+Paris (CAC 40 + SBF 120), US (S&P 500 + valeurs moyennes S&P 400), Allemagne (DAX 40), Europe (grandes valeurs zone euro :
 Pays-Bas, Italie, Espagne, Belgique, Finlande), Japon (grandes valeurs de Tokyo).
 
 ## Les stratégies
 
 | Stratégie | Style | Achat quand… | Stop / objectif | Durée max |
 |---|---|---|---|---|
+| **Gap sur résultats** | dérive post-annonce | bond ≥ 5 % à l'ouverture et à la clôture, volume ≥ 3× la moyenne, clôture dans la moitié haute de la séance ; achat le lendemain | stop sous le plus bas du jour du bond / sortie après 20 séances | 20 séances |
 | **Repli court (RSI 2)** | retour à la moyenne très court | marché > MM200, action > MM200 et en hausse sur 12 mois, RSI 2 < 5 | stop −3 ATR / sortie dès que le cours repasse la MM5 | 10 séances |
 | **Rebond sur survente** | retour à la moyenne | cours > MM200, RSI 14 < 35 (ou RSI 2 < 10) et sous la bande de Bollinger basse, puis bougie de retournement | −1,5 ATR / MM20 (≥ +1 ATR) | 10 séances |
 | **Cassure de plus haut** | momentum | clôture au-dessus du plus haut de 55 séances, volume ≥ 1,3× la moyenne, MM50 > MM200 | −2 ATR / +3 ATR | 20 séances |
