@@ -1,0 +1,445 @@
+"""Bot Bourse : scanner d'opportunités « rebond sur survente » + news + fondamentaux.
+
+Usage :
+    python scanner.py                      # Paris + US, ouvre le tableau de bord
+    python scanner.py --marches paris      # Paris seulement
+    python scanner.py --live 15            # mode direct : news toutes les 3 min, scan complet toutes les 15 min
+    python scanner.py --verifier           # teste toutes les sources depuis ta connexion
+    python scanner.py --sans-news          # plus rapide, sans news ni fondamentaux
+    python scanner.py --demo               # données simulées (test sans internet)
+
+Le résultat est écrit dans dashboard.html (et opportunites.csv).
+"""
+import argparse
+import copy
+import json
+import os
+import sys
+import time
+import webbrowser
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+import cache
+import fondamentaux as fd
+import notif
+import shutil
+import news as nw
+import score
+from strategie import analyser, backtest, backtest_global, calculer_signaux
+from univers import construire_univers
+
+ICI = Path(__file__).resolve().parent
+
+
+# --------------------------------------------------------------------------- données de cours
+def telecharger(tickers: list[str], periode: str = "3y", taille_lot: int = 100) -> dict[str, pd.DataFrame]:
+    import yfinance as yf
+
+    donnees = {}
+    lots = [tickers[i:i + taille_lot] for i in range(0, len(tickers), taille_lot)]
+    for n, lot in enumerate(lots, 1):
+        print(f"  Téléchargement {periode} lot {n}/{len(lots)} ({len(lot)} actions)…")
+        brut = yf.download(lot, period=periode, interval="1d", auto_adjust=True,
+                           group_by="ticker", threads=True, progress=False)
+        for tk in lot:
+            try:
+                df = brut[tk] if isinstance(brut.columns, pd.MultiIndex) else brut
+                df = df[["Open", "High", "Low", "Close", "Volume"]].dropna(how="all")
+                if len(df) > 0:
+                    donnees[tk] = df
+            except KeyError:
+                pass
+        if n < len(lots):
+            time.sleep(0.5)
+    return donnees
+
+
+# --------------------------------------------------------------------------- mode démo
+def donnees_demo(tickers, graine: int = 7) -> dict[str, pd.DataFrame]:
+    """Séries simulées (marche aléatoire + replis injectés) pour tester sans internet."""
+    rng = np.random.default_rng(graine)
+    dates = pd.bdate_range(end=pd.Timestamp.today().normalize(), periods=756)
+    out = {}
+    for i, tk in enumerate(tickers):
+        drift, vol = rng.uniform(0.0002, 0.0009), rng.uniform(0.012, 0.025)
+        r = rng.normal(drift, vol, len(dates))
+        for _ in range(rng.integers(4, 9)):
+            k = rng.integers(220, len(dates) - 20)
+            r[k:k + 4] -= vol * rng.uniform(1.2, 2.0)
+            r[k + 4:k + 9] += vol * rng.uniform(0.4, 1.0)
+        if i % 4 == 0:
+            r[-5:-1] -= vol * 1.8
+            r[-1] = abs(r[-1]) + vol * 0.8
+        elif i % 7 == 0:
+            r[-4:] -= vol * 1.7
+        close = 100 * np.exp(np.cumsum(r))
+        ouv = close / np.exp(rng.normal(0, vol / 3, len(dates)))
+        if i % 4 == 0:
+            ouv[-1] = close[-1] / (1 + vol * 0.6)
+        haut = np.maximum(ouv, close) * (1 + np.abs(rng.normal(0, vol / 2, len(dates))))
+        bas = np.minimum(ouv, close) * (1 - np.abs(rng.normal(0, vol / 2, len(dates))))
+        volume = rng.lognormal(14, 0.4, len(dates))
+        volume[-4:-1] *= rng.uniform(1, 2.5)
+        out[tk] = pd.DataFrame({"Open": ouv, "High": haut, "Low": bas, "Close": close, "Volume": volume}, index=dates)
+    return out
+
+
+_DEMO_TITRES = [
+    ("{n} : le titre recule après une dégradation de Jefferies", "Zonebourse"),
+    ("{n} relève ses prévisions annuelles, porté par une demande solide", "Les Echos"),
+    ("{n} lance un avertissement sur ses résultats, le titre plonge", "Boursorama"),
+    ("{n} annonce un programme de rachat d'actions", "BFM Bourse"),
+    ("{n} : les analystes restent confiants malgré le repli", "Investir"),
+    ("{n} remporte un contrat majeur", "Reuters"),
+    ("{n} : chiffre d'affaires inférieur aux attentes au troisième trimestre", "Boursorama"),
+    ("Le secteur sous pression, {n} recule avec le marché", "Le Figaro"),
+]
+
+
+def news_demo(tk, nom, rng) -> list[dict]:
+    maintenant = datetime.now(timezone.utc)
+    choix = rng.choice(len(_DEMO_TITRES), size=rng.integers(2, 6), replace=False)
+    out = []
+    for j, k in enumerate(choix):
+        titre, src = _DEMO_TITRES[k]
+        d = maintenant - timedelta(hours=float(rng.uniform(1, 150)))
+        out.append(nw._article(titre.format(n=nom), src, "https://news.google.com/", d))
+    return sorted(out, key=lambda a: a["date"], reverse=True)
+
+
+def fond_demo(cours, rng) -> dict:
+    return {
+        "secteur": rng.choice(["Industrie", "Technologie", "Consommation", "Santé", "Finance", "Énergie"]),
+        "industrie": None, "capitalisation": float(rng.uniform(2e9, 2e11)),
+        "per": float(rng.uniform(8, 35)), "per_futur": float(rng.uniform(7, 28)),
+        "consensus": float(rng.uniform(1.6, 3.4)), "consensus_txt": None, "nb_analystes": float(rng.integers(4, 30)),
+        "objectif_analystes": float(cours * rng.uniform(0.95, 1.35)),
+        "marge_nette": float(rng.uniform(-0.03, 0.25)), "dette_capitaux": float(rng.uniform(10, 180)),
+        "croissance_ca": float(rng.uniform(-0.08, 0.2)), "croissance_bpa": float(rng.uniform(-0.2, 0.3)),
+        "vad_flottant": None, "rendement_dividende": float(rng.uniform(0, 0.05)),
+        "prochains_resultats": (datetime.now().date() + timedelta(days=int(rng.integers(1, 80)))).isoformat(),
+        "ex_dividende": None,
+    }
+
+
+# --------------------------------------------------------------------------- rendu
+def nettoyer(o):
+    """Rend le résultat compatible JSON : NaN/infini → None, types numpy → Python."""
+    if isinstance(o, dict):
+        return {str(k): nettoyer(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [nettoyer(v) for v in o]
+    if isinstance(o, np.generic):
+        o = o.item()
+    if isinstance(o, float) and (o != o or o in (float("inf"), float("-inf"))):
+        return None
+    if isinstance(o, (datetime, pd.Timestamp)):
+        return o.isoformat()
+    return o
+
+
+def ecrire_dashboard(payload: dict, chemin: Path):
+    gabarit = (ICI / "template.html").read_text(encoding="utf-8")
+    txt = json.dumps(nettoyer(payload), ensure_ascii=False, allow_nan=False, default=str).replace("</", "<\\/")
+    rafraichir = payload["meta"].get("news_min")
+    if rafraichir:  # la page se recharge toute seule en mode direct
+        gabarit = gabarit.replace("<!--__REFRESH__-->", f'<meta http-equiv="refresh" content="{rafraichir * 60}">')
+    chemin.write_text(gabarit.replace("/*__DONNEES__*/null", txt), encoding="utf-8")
+
+
+def ecrire_csv(resultats: list[dict], chemin: Path):
+    lignes = []
+    for r in resultats:
+        f, s = r.get("fondamentaux") or {}, r.get("news_synthese") or {}
+        lignes.append({
+            "ticker": r["ticker"], "nom": r["nom"], "marche": r["marche"], "verdict": r["verdict"],
+            "score": r["score"], "cours": r["cours"], "stop": r["stop"], "objectif": r["objectif"],
+            "gain_risque": r["rr"], "rsi14": r["rsi14"], "news": s.get("etiquette"),
+            "consensus_analystes": f.get("consensus"), "objectif_analystes": f.get("objectif_analystes"),
+            "prochains_resultats": f.get("prochains_resultats"),
+            "taux_reussite_passe": r["historique"]["taux_reussite"], "alertes": " | ".join(r["alertes"]),
+        })
+    pd.DataFrame(lignes).to_csv(chemin, index=False, sep=";", encoding="utf-8-sig")
+
+
+# --------------------------------------------------------------------------- actions suivies
+def charger_suivi() -> list[str]:
+    """Tickers de suivi.txt (un par ligne, # pour les commentaires)."""
+    f = ICI / "suivi.txt"
+    if not f.exists():
+        return []
+    out = []
+    for ligne in f.read_text(encoding="utf-8").splitlines():
+        tk = ligne.split("#")[0].strip().upper()
+        if tk:
+            out.append(tk)
+    return out
+
+
+# --------------------------------------------------------------------------- web app
+FICHIERS_APP = ["index.html", "sw.js", "manifest.webmanifest", "apple-touch-icon.png", "icon-192.png", "icon-512.png"]
+
+
+def ecrire_site(payload: dict, dossier: Path):
+    """Web app iPhone : fichiers de l'app + data.json (+ version ordinateur).
+    Les fichiers de l'app sont cherchés dans app/, ou à défaut à la racine du bot."""
+    dossier.mkdir(parents=True, exist_ok=True)
+    source = ICI / "app" if (ICI / "app" / "index.html").exists() else ICI
+    manquants = [n for n in FICHIERS_APP if not (source / n).exists()]
+    if "index.html" in manquants:
+        raise SystemExit("ERREUR : index.html de l'app introuvable (ni dans app/, ni à la racine). Envoie-le sur GitHub.")
+    if manquants:
+        print(f"  ! Fichiers de l'app manquants (l'app marchera quand même) : {', '.join(manquants)}")
+    for n in FICHIERS_APP:
+        if (source / n).exists():
+            shutil.copy2(source / n, dossier / n)
+    txt = json.dumps(nettoyer(payload), ensure_ascii=False, allow_nan=False, default=str)
+    (dossier / "data.json").write_text(txt, encoding="utf-8")
+    ecrire_dashboard(payload, dossier / "ordinateur.html")
+
+
+# --------------------------------------------------------------------------- étape 1 : technique
+def preparer(args) -> dict:
+    """Cours + analyse technique de tout l'univers. Renvoie l'état réutilisé ensuite
+    par les rafraîchissements de news (mode direct)."""
+    debut = time.time()
+    print(f"\n=== Scan complet du {datetime.now():%d/%m/%Y %H:%M} ===")
+    print("1/3 Liste d'actions…")
+    if args.demo:
+        from univers import PARIS, US_SECOURS
+        univers = {}
+        if "paris" in args.marches:
+            univers.update({k: {"nom": v, "marche": "Paris"} for k, v in PARIS.items()})
+        if "us" in args.marches:
+            univers.update({k: {"nom": v, "marche": "US"} for k, v in US_SECOURS.items()})
+    else:
+        univers = construire_univers(args.marches)
+    suivi = charger_suivi()
+    for tk in suivi:
+        if tk not in univers:
+            univers[tk] = {"nom": tk, "marche": "Paris" if tk.endswith((".PA", ".AS")) else "US"}
+    indices = [fd.INDICES[m] for m in ("Paris", "US") if m.lower() in args.marches]
+    print(f"    {len(univers)} actions dont {len(suivi)} suivies")
+
+    print("2/3 Cours…")
+    tickers = list(univers) + indices
+    if args.demo:
+        donnees = donnees_demo(tickers)
+    else:
+        donnees = cache.charger_cours(tickers, lambda l, p: telecharger(l, p))
+    ctx_marches = {}
+    for m, idx in fd.INDICES.items():
+        if idx in donnees and len(donnees[idx]) > 210:
+            ctx_marches[m] = {"indice": fd.NOMS_INDICES[idx], **fd.contexte_indice(donnees[idx])}
+
+    print("3/3 Analyse technique…")
+    candidats, trades = [], {}
+    for tk, df in donnees.items():
+        if tk in indices:
+            continue
+        try:
+            fiche = analyser(tk, df, forcer=tk in suivi)
+            if len(df) >= 220:
+                trades[tk] = backtest(calculer_signaux(df.dropna(subset=["Close"])))
+        except Exception as e:  # noqa: BLE001
+            print(f"  ! {tk} ignoré : {e}")
+            continue
+        if fiche:
+            fiche.update(univers.get(tk, {"nom": tk, "marche": "?"}))
+            fiche["suivi"] = tk in suivi
+            idx = fd.INDICES.get(fiche["marche"])
+            fiche["_rs"] = fd.force_relative(df, donnees[idx]) if idx in donnees else None
+            candidats.append(fiche)
+    print(f"    {len(candidats)} candidats ({round(time.time() - debut)} s)")
+    return {
+        "candidats": candidats, "ctx": ctx_marches, "global": backtest_global(trades),
+        "nb_analysees": len(donnees) - len(indices), "scan_le": datetime.now(),
+    }
+
+
+# --------------------------------------------------------------------------- étape 2 : news + score
+def publier(etat: dict, args) -> Path:
+    """News (toujours fraîches), fondamentaux (cache 12 h), score, verdict, dashboard."""
+    debut = time.time()
+    print(f"--- News et score ({datetime.now():%H:%M:%S}) ---")
+    nw.reinitialiser_stats()
+    rng = np.random.default_rng(int(time.time()) % 1000)
+    candidats = [copy.deepcopy(f) for f in etat["candidats"]]
+
+    flux, fil = {}, {}
+    if not args.sans_news and not args.demo:
+        flux = nw.flux_directs(args.marches)          # une seule fois pour tous les candidats
+
+    def enrichir(f):
+        if args.sans_news:
+            return f, None, []
+        if args.demo:
+            return f, fond_demo(f["cours"], rng), news_demo(f["ticker"], f["nom"], rng)
+        fond, arts = None, []
+        try:
+            fond = cache.fondamentaux(f["ticker"], fd.recuperer)
+        except Exception as e:  # noqa: BLE001
+            print(f"  ! Fondamentaux {f['ticker']} : {e}")
+        try:
+            arts = nw.news_action(f["ticker"], f["nom"], f["marche"], flux.get(f["marche"]))
+        except Exception as e:  # noqa: BLE001
+            print(f"  ! News {f['ticker']} : {e}")
+        return f, fond, arts
+
+    with ThreadPoolExecutor(1 if args.demo else 8) as ex:
+        enrichis = list(ex.map(enrichir, candidats))
+    if not args.sans_news:
+        if args.demo:
+            fil = {m: news_demo("", n, rng) for m, n in (("Paris", "Le CAC 40"), ("US", "Wall Street"))
+                   if m.lower() in args.marches}
+        else:
+            fil = nw.fil_marche(args.marches, flux)
+            cache.enregistrer_fondamentaux({f["ticker"]: fond for f, fond, _ in enrichis})
+    nb_nouv = cache.marquer_nouveautes([a for _, _, a in enrichis] + list(fil.values()), nw._cle) \
+        if not args.sans_news else 0
+
+    resultats = []
+    for f, fond, arts in enrichis:
+        try:
+            synth = nw.synthese(arts) if not args.sans_news else None
+            if synth:
+                synth["nb_nouveaux"] = sum(a.get("nouveau", False) for a in arts)
+            f["fondamentaux"], f["news"], f["news_synthese"] = fond, arts[:12], synth
+            score.calculer(f, etat["ctx"].get(f["marche"]), f.pop("_rs", None), fond, synth)
+            resultats.append(f)
+        except Exception as e:  # noqa: BLE001
+            print(f"  ! {f['ticker']} ignoré au calcul du score : {type(e).__name__}: {e}")
+    ordre = {"forte": 0, "opportunite": 1, "attendre": 2, "surveiller": 3, "eviter": 4, "neutre": 5}
+    resultats.sort(key=lambda r: (ordre[r["verdict_code"]], -r["score"]))
+
+    maintenant = datetime.now(timezone.utc)
+    sources = []
+    for nom, s in sorted(nw.STATS.items()):
+        age = None
+        if s["plus_recent"]:
+            age = round((maintenant - datetime.fromisoformat(s["plus_recent"])).total_seconds() / 60)
+        sources.append({"nom": nom, "ok": s["ok"], "echecs": s["echecs"], "articles": s["articles"],
+                        "age_min": age, "erreur": s["erreur"]})
+
+    payload = {
+        "opportunites": resultats, "global": etat["global"], "marches": etat["ctx"], "fil": fil,
+        "poids": score.POIDS, "sources": sources,
+        "meta": {
+            "genere_le": datetime.now().strftime("%d/%m/%Y %H:%M"),
+            "genere_iso": datetime.now(timezone.utc).isoformat(),
+            "scan_le": etat["scan_le"].strftime("%H:%M"),
+            "news_le": datetime.now().strftime("%H:%M:%S"),
+            "nb_analysees": etat["nb_analysees"], "nb_nouvelles": nb_nouv,
+            "marches": args.marches, "demo": args.demo, "live": args.live,
+            "news_min": args.news_min if args.live else 0, "avec_news": not args.sans_news,
+        },
+    }
+    sortie = Path(args.sortie)
+    ecrire_dashboard(payload, sortie)
+    ecrire_csv(resultats, sortie.with_name("opportunites.csv"))
+    if args.site:
+        ecrire_site(payload, Path(args.site))
+    if not args.demo:
+        n = notif.notifier(resultats, nw._cle, os.environ.get("APP_URL"))
+        if n:
+            print(f"  {n} notification(s) envoyée(s) sur l'iPhone")
+
+    for r in resultats[:12]:
+        print(f"  {r['score']:>3}/100  {r['ticker']:<9} {r['nom'][:26]:<26} {r['verdict']}")
+    ko = [s["nom"] for s in sources if s["ok"] == 0]
+    print(f"  {sum(s['articles'] for s in sources)} articles collectés · {nb_nouv} nouveaux"
+          + (f" · sources sans réponse : {', '.join(ko)}" if ko else ""))
+    print(f"Tableau de bord : {sortie}  ({round(time.time() - debut)} s)")
+    return sortie
+
+
+# --------------------------------------------------------------------------- diagnostic
+def verifier(args):
+    """Teste chaque source depuis ta connexion et affiche la fraîcheur des news."""
+    print("Vérification des sources (quelques secondes)…\n")
+    nw.reinitialiser_stats()
+    ok_cours = {}
+    for tk in ("MC.PA", "AAPL", "^FCHI"):
+        t0 = time.time()
+        try:
+            df = telecharger([tk], "5d")
+            der = df[tk].index[-1].date() if tk in df else None
+            ok_cours[tk] = (der is not None, f"dernière séance {der}" if der else "aucune donnée", time.time() - t0)
+        except Exception as e:  # noqa: BLE001
+            ok_cours[tk] = (False, str(e)[:80], time.time() - t0)
+    try:
+        f = fd.recuperer("MC.PA")
+        ok_fond = (f.get("consensus") is not None or f.get("per") is not None, f"PER {f.get('per')}, consensus {f.get('consensus')}")
+    except Exception as e:  # noqa: BLE001
+        ok_fond = (False, str(e)[:80])
+    nw.flux_directs(["paris", "us"])
+    nw.news_action("MC.PA", "LVMH", "Paris")
+    nw.news_action("AAPL", "Apple", "US")
+
+    print("COURS (Yahoo Finance)")
+    for tk, (ok, txt, d) in ok_cours.items():
+        print(f"  {'OK ' if ok else 'ÉCHEC'}  {tk:<7} {txt}  ({d:.1f} s)")
+    print(f"\nFONDAMENTAUX\n  {'OK ' if ok_fond[0] else 'ÉCHEC'}  LVMH : {ok_fond[1]}")
+    print("\nNEWS                              statut   articles   news la plus récente")
+    maintenant = datetime.now(timezone.utc)
+    for nom, s in sorted(nw.STATS.items()):
+        if s["plus_recent"]:
+            m = (maintenant - datetime.fromisoformat(s["plus_recent"])).total_seconds() / 60
+            age = f"il y a {m:.0f} min" if m < 120 else f"il y a {m / 60:.1f} h"
+        else:
+            age = "–"
+        statut = "OK" if s["ok"] and not s["echecs"] else "partiel" if s["ok"] else "ÉCHEC"
+        print(f"  {nom:<32} {statut:<8} {s['articles']:>6}     {age}"
+              + (f"\n      → {s['erreur']}" if statut != "OK" and s["erreur"] else ""))
+    if "FINNHUB_API_KEY" not in os.environ:
+        print("\n  (Finnhub non activé : clé gratuite sur finnhub.io, puis variable FINNHUB_API_KEY)")
+    print("\nUne source en ÉCHEC est ignorée sans bloquer le bot. Tu peux retirer ou remplacer\n"
+          "son adresse dans FLUX_DIRECTS en haut de news.py.")
+
+
+# --------------------------------------------------------------------------- main
+def main():
+    ap = argparse.ArgumentParser(description="Scanner d'opportunités « rebond sur survente »")
+    ap.add_argument("--marches", nargs="+", default=["paris", "us"], choices=["paris", "us"])
+    ap.add_argument("--demo", action="store_true", help="données simulées, sans internet")
+    ap.add_argument("--sans-news", action="store_true", help="sans news ni fondamentaux (plus rapide)")
+    ap.add_argument("--live", type=int, default=0, metavar="MIN",
+                    help="mode direct : scan complet (cours + technique) toutes les MIN minutes")
+    ap.add_argument("--news-min", type=int, default=3, metavar="MIN",
+                    help="en mode direct, rafraîchit les news toutes les MIN minutes (défaut 3)")
+    ap.add_argument("--verifier", action="store_true", help="teste les sources de données et de news")
+    ap.add_argument("--sortie", default=str(ICI / "dashboard.html"))
+    ap.add_argument("--site", metavar="DOSSIER", help="génère aussi la web app iPhone dans ce dossier")
+    ap.add_argument("--pas-ouvrir", action="store_true", help="ne pas ouvrir le navigateur")
+    args = ap.parse_args()
+
+    if args.verifier:
+        return verifier(args)
+
+    etat = preparer(args)
+    sortie = publier(etat, args)
+    if not args.pas_ouvrir:
+        webbrowser.open(sortie.resolve().as_uri())
+    if not args.live:
+        return
+    prochain_scan = time.time() + args.live * 60
+    print(f"\nMode direct : news toutes les {args.news_min} min, scan complet toutes les {args.live} min."
+          " Ctrl+C pour arrêter.")
+    try:
+        while True:
+            time.sleep(max(min(args.news_min * 60, prochain_scan - time.time()), 5))
+            if time.time() >= prochain_scan:
+                etat = preparer(args)
+                prochain_scan = time.time() + args.live * 60
+            publier(etat, args)
+    except KeyboardInterrupt:
+        print("\nArrêt du mode direct.")
+
+
+if __name__ == "__main__":
+    sys.exit(main())
