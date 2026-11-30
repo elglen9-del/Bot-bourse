@@ -55,8 +55,13 @@ _UA = {"User-Agent": "Mozilla/5.0 (bot-bourse scanner)"}
 
 def _wiki_table(url: str, col_ticker: str, col_nom: str) -> dict:
     html = requests.get(url, headers=_UA, timeout=20).text
+    alt_tk = [col_ticker, "Ticker", "Symbol", "Ticker symbol"]
+    alt_nom = [col_nom, "Company", "Security", "Company name"]
     for t in pd.read_html(io.StringIO(html)):
-        if col_ticker in t.columns and col_nom in t.columns:
+        ck = next((c for c in alt_tk if c in t.columns), None)
+        cn = next((c for c in alt_nom if c in t.columns), None)
+        if ck and cn and len(t) > 50:
+            col_ticker, col_nom = ck, cn
             return {
                 str(tk).replace(".", "-").strip(): str(nom).strip()
                 for tk, nom in zip(t[col_ticker], t[col_nom])

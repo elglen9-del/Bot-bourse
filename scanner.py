@@ -381,6 +381,14 @@ def publier(etat: dict, args) -> Path:
         if n:
             print(f"  {n} notification(s) envoyée(s) sur l'iPhone")
 
+    print("  Classement des stratégies (backtest 3 ans, frais déduits) :")
+    for sid, st in strategies.items():
+        for m, x in st["marches"].items():
+            if x["n"]:
+                print(f"    {st['nom']:<24} {m:<6} {x['n']:>5} trades  {x['taux_reussite']*100:4.0f} % gagnants  "
+                      f"{x['rendement_moyen']*100:+.2f} %/trade  {x['rendement_par_jour']*100:+.3f} %/jour  "
+                      f"FP {x['facteur_profit'] or 0:.2f}  {x['duree_moy']:.1f} j"
+                      + ("  ← recommandée" if m in st["recommandee"] else ""))
     for r in resultats[:12]:
         print(f"  {r['score']:>3}/100  {r['ticker']:<9} {r['nom'][:24]:<24} {r['strategie']:<9} {r['verdict']}")
     ko = [s["nom"] for s in sources if s["ok"] == 0]
