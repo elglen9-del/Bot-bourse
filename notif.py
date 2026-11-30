@@ -1,0 +1,104 @@
+"""Notifications push sur iPhone via ntfy (app gratuite, sans compte).
+
+1. Installe l'app « ntfy » sur l'iPhone et abonne-toi à un sujet secret
+   (une suite de caractères difficile à deviner, ex. bot-bourse-k7q2x9…).
+2. Donne ce même sujet au bot : variable d'environnement NTFY_TOPIC
+   (secret GitHub NTFY_TOPIC si le bot tourne en ligne).
+
+Événements notifiés (une seule fois chacun) :
+  - nouvelle « Opportunité forte » ;
+  - mauvaise nouvelle grave sur une action candidate ou suivie ;
+  - signal (confirmé ou en formation) sur une action de ta liste suivi.txt.
+"""
+from __future__ import annotations
+
+import json
+import os
+import time
+from pathlib import Path
+
+import requests
+
+import cache
+
+SERVEUR = os.environ.get("NTFY_SERVEUR", "https://ntfy.sh")
+MAX_PAR_PASSAGE = 6
+
+
+def _fichier() -> Path:
+    return cache._fichier("notifs_envoyees.json")
+
+
+def envoyer(titre: str, message: str, tags: list[str] | None = None, priorite: int = 3, clic: str | None = None) -> bool:
+    sujet = os.environ.get("NTFY_TOPIC")
+    if not sujet:
+        return False
+    corps = {"topic": sujet, "title": titre, "message": message, "tags": tags or [], "priority": priorite}
+    if clic:
+        corps["click"] = clic
+    try:
+        r = requests.post(SERVEUR, data=json.dumps(corps).encode("utf-8"),
+                          headers={"Content-Type": "application/json"}, timeout=10)
+        return r.ok
+    except Exception as e:  # noqa: BLE001
+        print(f"  ! Notification non envoyée : {e}")
+        return False
+
+
+def _px(x, marche):
+    return f"{x:,.2f}".replace(",", " ").replace(".", ",") + (" €" if marche == "Paris" else " $")
+
+
+def evenements(resultats: list[dict], cle_titre) -> list[dict]:
+    """Liste des événements notifiables, chacun avec une clé unique anti-doublon."""
+    ev = []
+    for r in resultats:
+        tk, nom, m = r["ticker"], r["nom"], r["marche"]
+        s = r.get("news_synthese") or {}
+        if s.get("grave") and (r["statut"] != "aucun" or r.get("suivi")):
+            ev.append({
+                "cle": f"grave:{tk}:{cle_titre(s['titre_grave'])}", "ticker": tk, "priorite": 4, "tags": ["warning"],
+                "titre": f"Mauvaise nouvelle · {nom}",
+                "message": f"{s['titre_grave']}\nVerdict : {r['verdict']}",
+            })
+        if r["verdict_code"] == "forte":
+            ev.append({
+                "cle": f"forte:{tk}:{r['date']}", "ticker": tk, "priorite": 4, "tags": ["chart_with_upwards_trend"],
+                "titre": f"Opportunité forte · {nom} ({r['score']}/100)",
+                "message": f"Cours {_px(r['cours'], m)} · stop {_px(r['stop'], m)} · objectif {_px(r['objectif'], m)}",
+            })
+        if r.get("suivi") and r["statut"] in ("confirme", "formation") and r["verdict_code"] != "forte":
+            ev.append({
+                "cle": f"suivi:{tk}:{r['statut']}:{r['date']}", "ticker": tk, "priorite": 3, "tags": ["star"],
+                "titre": f"{nom} · {r['verdict']}",
+                "message": f"Action suivie · score {r['score']}/100 · cours {_px(r['cours'], m)}",
+            })
+    return ev
+
+
+def notifier(resultats: list[dict], cle_titre, url_app: str | None = None) -> int:
+    """Envoie les événements jamais notifiés. Renvoie le nombre de notifications envoyées."""
+    if not os.environ.get("NTFY_TOPIC"):
+        return 0
+    f = _fichier()
+    try:
+        deja = json.loads(f.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        deja = {}
+    maintenant = time.time()
+    deja = {k: t for k, t in deja.items() if maintenant - t < 5 * 86400}
+    nouveaux = [e for e in evenements(resultats, cle_titre) if e["cle"] not in deja]
+    nouveaux.sort(key=lambda e: -e["priorite"])
+    envoyes = 0
+    for e in nouveaux[:MAX_PAR_PASSAGE]:
+        clic = f"{url_app}#{e['ticker']}" if url_app else None
+        if envoyer(e["titre"], e["message"], e["tags"], e["priorite"], clic):
+            envoyes += 1
+            deja[e["cle"]] = maintenant
+    reste = len(nouveaux) - MAX_PAR_PASSAGE
+    if reste > 0:
+        envoyer("Bot Bourse", f"…et {reste} autre(s) événement(s) : ouvre l'app pour tout voir.", ["bell"], 2, url_app)
+        for e in nouveaux[MAX_PAR_PASSAGE:]:
+            deja[e["cle"]] = maintenant
+    f.write_text(json.dumps(deja), encoding="utf-8")
+    return envoyes

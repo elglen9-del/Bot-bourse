@@ -1,0 +1,6 @@
+# Actions que tu veux suivre en permanence (une par ligne, format Yahoo Finance).
+# Le bot les analyse à chaque passage, même sans signal, et t'envoie une notification
+# en cas de signal ou de mauvaise nouvelle.
+MC.PA
+AIR.PA
+AAPL

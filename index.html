@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Bot Bourse">
+<meta name="theme-color" content="#f6f6f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Bot Bourse</title>
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:#f6f6f4;--surface-1:#ffffff;--surface-2:#f0f0ee;--border:#e2e2df;
+  --text-primary:#191919;--text-secondary:#666666;--text-muted:#8a8a8a;
+  --grid:#ececea;--band:rgba(37,125,224,.09);
+  --series-1:#257de0;--series-2:#f47230;--series-3:#00b894;
+  --good:#008a17;--good-bg:#e6f4e8;--critical:#d42f30;--critical-bg:#fdecec;
+  --warning:#b97a00;--warning-bg:#fdf3dc;--accent:#257de0;--neutral-bg:#ececea;--neutral:#666666;
+  --bar:rgba(246,246,244,.86);
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#121212;--surface-1:#1c1c1c;--surface-2:#262626;--border:#2e2e2e;
+  --text-primary:#efefef;--text-secondary:#9c9c9c;--text-muted:#7a7a7a;
+  --grid:#2a2a2a;--band:rgba(51,140,237,.13);
+  --series-1:#338ced;--series-2:#e76624;--series-3:#00a888;
+  --good:#0aac23;--good-bg:#12301a;--critical:#eb6263;--critical-bg:#3a1a1a;
+  --warning:#d9a033;--warning-bg:#3a2e12;--accent:#338ced;--neutral-bg:#2a2a2a;--neutral:#9c9c9c;
+  --bar:rgba(18,18,18,.86);
+}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text-primary);font:15px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+a{color:var(--accent);text-decoration:none}
+.top{position:sticky;top:0;z-index:5;background:var(--bar);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);padding:calc(env(safe-area-inset-top) + 10px) 16px 10px;border-bottom:1px solid var(--border)}
+.top-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+h1{font-size:28px;font-weight:700;margin:0;letter-spacing:-.02em}
+.maj{font-size:12.5px;color:var(--text-secondary);margin-top:1px}
+.maj b{color:var(--critical)}
+.rond{width:36px;height:36px;border-radius:50%;background:var(--surface-2);display:grid;place-items:center}
+.rond svg{width:18px;height:18px}
+.tourne svg{animation:t 0.9s linear infinite}@keyframes t{to{transform:rotate(360deg)}}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 16px 2px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;background:var(--surface-1);border:1px solid var(--border);border-radius:12px;padding:7px 11px;font-size:12.5px;white-space:nowrap}
+.chip b{font-variant-numeric:tabular-nums}
+.vue{display:none;padding:10px 16px 16px}.vue.on{display:block}
+.seg{display:flex;background:var(--surface-2);border-radius:10px;padding:2px;margin:6px 0 10px}
+.seg button{flex:1;padding:7px 4px;border-radius:8px;font-size:13px;color:var(--text-secondary);white-space:nowrap}
+.seg button.on{background:var(--surface-1);color:var(--text-primary);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.mini{display:flex;gap:6px;margin-bottom:10px}
+.mini button{padding:4px 11px;border-radius:999px;font-size:12.5px;background:var(--surface-2);color:var(--text-secondary)}
+.mini button.on{background:var(--text-primary);color:var(--bg)}
+.carte{display:flex;gap:12px;align-items:center;background:var(--surface-1);border:1px solid var(--border);border-radius:14px;padding:12px 13px;margin-bottom:9px;width:100%;text-align:left}
+.carte:active{transform:scale(.985)}
+.carte .c1{flex:1;min-width:0}
+.nm{font-weight:650;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tk{color:var(--text-muted);font-size:12px}
+.lig{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:5px}
+.pill{font-size:11px;padding:2px 7px;border-radius:999px;font-weight:600;white-space:nowrap}
+.v-forte,.v-opportunite,.n-positif{background:var(--good-bg);color:var(--good)}
+.v-surveiller,.v-attendre,.n-negatif{background:var(--warning-bg);color:var(--warning)}
+.v-eviter,.n-grave{background:var(--critical-bg);color:var(--critical)}
+.v-neutre,.n-neutre{background:var(--neutral-bg);color:var(--text-secondary)}
+.nv{color:var(--critical);font-size:11px;font-weight:700}
+.c2{text-align:right;font-variant-numeric:tabular-nums;flex:none}
+.c2 .px{font-weight:600}
+.pos{color:var(--good)}.neg{color:var(--critical)}
+.score{position:relative;width:42px;height:42px;flex:none}
+.score svg{width:42px;height:42px;transform:rotate(-90deg)}
+.score span{position:absolute;inset:0;display:grid;place-items:center;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+.vide{text-align:center;color:var(--text-secondary);padding:40px 20px;font-size:14px}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;background:var(--bar);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-top:1px solid var(--border);padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
+.tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;color:var(--text-muted);position:relative}
+.tabbar button.on{color:var(--accent)}
+.tabbar svg{width:25px;height:25px}
+.tabbar .bdg{position:absolute;top:-2px;left:calc(50% + 6px);background:var(--critical);color:#fff;border-radius:999px;font-size:10px;font-weight:700;padding:0 5px;line-height:16px}
+/* fiche détaillée */
+.fiche{position:fixed;inset:0;z-index:10;background:var(--bg);overflow-y:auto;transform:translateX(100%);transition:transform .28s cubic-bezier(.2,.8,.2,1);-webkit-overflow-scrolling:touch}
+.fiche.on{transform:none}
+.nav{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;background:var(--bar);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;border-bottom:1px solid var(--border)}
+.nav .ret{color:var(--accent);font-size:16px;display:flex;align-items:center;gap:2px}
+.nav .ret svg{width:22px;height:22px}
+.etoile svg{width:24px;height:24px}
+.fc{padding:14px 16px calc(30px + env(safe-area-inset-bottom))}
+.fc h2{margin:0;font-size:22px;letter-spacing:-.01em}
+.verdict{margin:12px 0 8px;padding:10px 12px;border-radius:10px;font-weight:650;font-size:14px}
+.al{list-style:none;margin:0 0 8px;padding:0}
+.al li{background:var(--warning-bg);border-radius:10px;padding:8px 11px;margin-bottom:6px;font-size:13.5px}
+.al li::before{content:"⚠ ";color:var(--warning);font-weight:700}
+.grille{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.grille>div{background:var(--surface-1);border:1px solid var(--border);border-radius:10px;padding:8px 11px}
+.grille .k{font-size:11.5px;color:var(--text-secondary)}.grille .v{font-weight:650;font-variant-numeric:tabular-nums}
+.grille .s{font-size:11.5px;color:var(--text-muted)}
+.bloc{background:var(--surface-1);border:1px solid var(--border);border-radius:14px;padding:12px 13px;margin-top:12px}
+.bloc h3{margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--text-secondary)}
+.legend{display:flex;flex-wrap:wrap;gap:3px 12px;font-size:11.5px;color:var(--text-secondary);margin-bottom:4px}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend i{display:inline-block;width:13px;height:2px;border-radius:1px}
+.chart{position:relative;touch-action:pan-y}
+.chart svg{display:block;width:100%}
+.tip{position:absolute;top:4px;pointer-events:none;background:var(--surface-1);border:1px solid var(--border);border-radius:8px;padding:6px 8px;font-size:11.5px;box-shadow:0 4px 14px rgba(0,0,0,.14);display:none;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tip .r{display:flex;justify-content:space-between;gap:12px}.tip .r span:first-child{color:var(--text-secondary)}
+.bd{display:grid;grid-template-columns:100px 1fr 40px;gap:7px 8px;align-items:center;font-size:13px}
+.bd i{height:6px;background:var(--surface-2);border-radius:3px;overflow:hidden}.bd i b{display:block;height:100%;background:var(--accent);border-radius:3px}
+.bd span:last-child{text-align:right;color:var(--text-secondary);font-variant-numeric:tabular-nums}
+.nl{list-style:none;margin:0;padding:0}
+.nl li{padding:9px 0;border-bottom:1px solid var(--grid)}.nl li:last-child{border-bottom:0}
+.nl a{color:var(--text-primary);font-size:14px;display:block;margin:3px 0 2px}
+.nl .m{color:var(--text-muted);font-size:12px}
+.f3{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.f3>div{background:var(--surface-2);border-radius:8px;padding:7px 9px}
+.f3 .k{font-size:11px;color:var(--text-secondary)}.f3 .v{font-weight:600;font-size:13.5px;font-variant-numeric:tabular-nums}
+.p{font-size:13.5px;color:var(--text-secondary);margin:0 0 8px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tiles>div{background:var(--surface-1);border:1px solid var(--border);border-radius:12px;padding:10px 12px}
+.tiles .k{font-size:12px;color:var(--text-secondary)}.tiles .v{font-size:21px;font-weight:700;font-variant-numeric:tabular-nums}
+.src>div{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--grid);font-size:13px}
+.src>div:last-child{border-bottom:0}
+.ok::before{content:"● ";color:var(--good)}.ko::before{content:"● ";color:var(--critical)}
+.hors{display:none;background:var(--warning-bg);color:var(--warning);font-size:12.5px;padding:6px 16px;text-align:center}
+.install{display:none;background:var(--surface-1);border:1px solid var(--border);border-radius:14px;padding:12px 14px;margin:10px 16px 0;font-size:13.5px}
+.install b{display:block;margin-bottom:3px}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="top-row">
+    <div><h1 id="titre">Signaux</h1><div class="maj" id="maj">Chargement…</div></div>
+    <button class="rond" id="rafr" aria-label="Rafraîchir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
+  </div>
+</div>
+<div class="hors" id="hors">Hors ligne : dernières données connues</div>
+<div class="install" id="install"><b>Installer l'app</b>Dans Safari, touche <b style="display:inline">Partager</b> puis <b style="display:inline">« Sur l'écran d'accueil »</b>.</div>
+<div class="chips" id="chips"></div>
+
+<section class="vue on" id="v-signaux">
+  <div class="seg" id="seg-v"><button data-v="opp" class="on">Opportunités</button><button data-v="surv">À surveiller</button><button data-v="eviter">À éviter</button></div>
+  <div class="mini" id="mini-m"><button data-v="tous" class="on">Tous</button><button data-v="Paris">Paris</button><button data-v="US">US</button></div>
+  <div id="liste"></div>
+</section>
+<section class="vue" id="v-suivi"><div id="liste-suivi"></div></section>
+<section class="vue" id="v-actus">
+  <div class="seg" id="seg-a"></div>
+  <ul class="nl bloc" id="liste-actus" style="margin-top:0"></ul>
+</section>
+<section class="vue" id="v-infos"></section>
+
+<nav class="tabbar" id="tabbar">
+  <button data-t="signaux" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-5 4 4 8-9"/><path d="M15 7h5v5"/></svg>Signaux</button>
+  <button data-t="suivi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg>Suivi</button>
+  <button data-t="actus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h10M7 17h6"/></svg>Actus<span class="bdg" id="bdg-actus" style="display:none"></span></button>
+  <button data-t="infos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>Infos</button>
+</nav>
+
+<div class="fiche" id="fiche" aria-hidden="true">
+  <div class="nav">
+    <button class="ret" id="retour"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Retour</button>
+    <button class="etoile" id="etoile" aria-label="Suivre"></button>
+  </div>
+  <div class="fc" id="fc"></div>
+</div>
+
+<script>
+let D = null;
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const pct = (x,d=1) => x==null ? "–" : (x>0?"+":"") + (x*100).toFixed(d).replace(".",",") + " %";
+const num = (x,d=1) => x==null ? "–" : x.toLocaleString("fr-FR",{minimumFractionDigits:d,maximumFractionDigits:d});
+const dev = o => o.marche==="Paris" ? " €" : " $";
+const px = (x,o) => x==null ? "–" : num(x,2) + (o?dev(o):"");
+const ilYa = iso => { if(!iso) return ""; const m=(Date.now()-new Date(iso))/6e4; return m<60?`il y a ${Math.max(1,Math.round(m))} min`:m<1440?`il y a ${Math.round(m/60)} h`:`il y a ${Math.round(m/1440)} j`; };
+const NEWS = {positif:"Positif",neutre:"Neutre",negatif:"Négatif",grave:"Mauvaise nouvelle"};
+const VC = {forte:"Opportunité forte",opportunite:"Opportunité",surveiller:"À surveiller",attendre:"Attendre résultats",eviter:"Éviter",neutre:"Pas de signal"};
+const VS = {forte:"good",opportunite:"good",surveiller:"warning",attendre:"warning",eviter:"critical",neutre:"neutral"};
+const GR = {opp:["forte","opportunite"],surv:["surveiller","attendre"],eviter:["eviter"]};
+const cons = c => c==null?"–":c<=1.6?"Achat fort":c<=2.4?"Achat":c<=3.2?"Conserver":c<=4?"Vente":"Vente forte";
+const etat = {tab:"signaux", v:"opp", m:"tous", actu:null, sel:null};
+const lire = (k,d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const ecrire = (k,v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+let favoris = lire("favoris", []);
+
+/* ------------------------------------------------------------------ données */
+async function charger(manuel){
+  $("#rafr").classList.add("tourne");
+  try {
+    const r = await fetch("data.json?t=" + Date.now(), {cache:"no-store"});
+    if (!r.ok) throw new Error(r.status);
+    D = await r.json();
+    $("#hors").style.display = "none";
+  } catch (e) {
+    if (!D) { try { const r = await caches.match("./data.json"); if (r) D = await r.json(); } catch {} }
+    $("#hors").style.display = "block";
+  }
+  $("#rafr").classList.remove("tourne");
+  if (D) tout();
+  else $("#liste").innerHTML = `<div class="vide">Pas encore de données.<br>Le bot n'a pas encore publié son premier scan.</div>`;
+}
+function majTexte(){
+  if (!D) return;
+  const m = D.meta, quand = m.genere_iso ? ilYa(m.genere_iso) : `à ${m.news_le || m.genere_le}`;
+  $("#maj").innerHTML = `Mis à jour ${quand}` + (m.nb_nouvelles ? ` · <b>${m.nb_nouvelles} nouvelle(s) news</b>` : "") + (m.demo ? " · données simulées" : "");
+}
+
+/* ------------------------------------------------------------------ rendu */
+function tout(){
+  majTexte();
+  $("#chips").innerHTML = Object.values(D.marches||{}).map(c=>`<div class="chip">${c.indice} <b class="${c.var_jour>=0?"pos":"neg"}">${pct(c.var_jour)}</b> · tendance ${c.regime}</div>`).join("");
+  const n = k => D.opportunites.filter(o=>GR[k].includes(o.verdict_code)).length;
+  document.querySelectorAll("#seg-v button").forEach(b => b.textContent = {opp:"Opportunités",surv:"À surveiller",eviter:"À éviter"}[b.dataset.v] + ` ${n(b.dataset.v)}`);
+  const nouv = Object.values(D.fil||{}).flat().filter(a=>a.nouveau).length;
+  $("#bdg-actus").style.display = nouv ? "" : "none"; $("#bdg-actus").textContent = nouv;
+  signaux(); suivi(); actus(); infos();
+  if (etat.sel) ouvrir(etat.sel, true);
+}
+function anneau(s){
+  const c = 2*Math.PI*17, col = s>=65?"var(--good)":s>=45?"var(--accent)":"var(--text-muted)";
+  return `<div class="score"><svg viewBox="0 0 42 42"><circle cx="21" cy="21" r="17" fill="none" stroke="var(--surface-2)" stroke-width="4"/><circle cx="21" cy="21" r="17" fill="none" stroke="${col}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${c*s/100} ${c}"/></svg><span>${s}</span></div>`;
+}
+function carte(o){
+  const s = o.news_synthese;
+  return `<button class="carte" data-t="${o.ticker}">${anneau(o.score)}
+    <div class="c1"><div class="nm">${esc(o.nom)}</div>
+      <div class="tk">${o.ticker} · ${o.marche}${favoris.includes(o.ticker)||o.suivi?" · ★":""}</div>
+      <div class="lig"><span class="pill v-${o.verdict_code}">${VC[o.verdict_code]}</span>${s?`<span class="pill n-${s.etiquette}">${NEWS[s.etiquette]}</span>`:""}${s?.nb_nouveaux?`<span class="nv">+${s.nb_nouveaux} news</span>`:""}</div></div>
+    <div class="c2"><div class="px">${px(o.cours,o)}</div><div class="${o.var_jour>=0?"pos":"neg"}" style="font-size:13px">${pct(o.var_jour)}</div>
+      ${o.statut!=="aucun"?`<div class="tk">obj. ${pct(o.objectif/o.cours-1,0)}</div>`:""}</div></button>`;
+}
+function brancher(el){ el.querySelectorAll(".carte").forEach(b => b.onclick = () => ouvrir(b.dataset.t)); }
+function signaux(){
+  const L = D.opportunites.filter(o => GR[etat.v].includes(o.verdict_code) && (etat.m==="tous"||o.marche===etat.m));
+  $("#liste").innerHTML = L.length ? L.map(carte).join("") : `<div class="vide">Rien dans cette catégorie pour l'instant.</div>`;
+  brancher($("#liste"));
+}
+function suivi(){
+  const L = D.opportunites.filter(o => o.suivi || favoris.includes(o.ticker));
+  const absents = favoris.filter(t => !D.opportunites.find(o=>o.ticker===t));
+  $("#liste-suivi").innerHTML = (L.length ? L.map(carte).join("") : `<div class="vide">Aucune action suivie.<br>Touche ☆ sur une fiche pour l'ajouter ici.</div>`)
+    + (absents.length ? `<p class="p">Sans signal aujourd'hui : ${absents.map(esc).join(", ")}.</p>` : "")
+    + `<p class="p" style="margin-top:12px">★ ajoutée depuis l'app : visible sur ce téléphone quand elle a un signal. Pour qu'elle soit analysée à chaque passage et déclenche des notifications, ajoute son ticker dans le fichier <b>suivi.txt</b> du bot.</p>`;
+  brancher($("#liste-suivi"));
+}
+function listeNews(arts){
+  return arts.map(a => { const e = a.grave?"grave":a.score>0.25?"positif":a.score<-0.25?"negatif":"neutre";
+    return `<li><span class="pill n-${e}">${NEWS[e]}</span> ${a.nouveau?'<span class="nv">NOUVEAU</span>':""}
+      <a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.titre)}</a><span class="m">${esc(a.source)} · ${ilYa(a.date)}</span></li>`; }).join("");
+}
+function actus(){
+  const F = D.fil||{}, cles = Object.keys(F);
+  if (!cles.length) { $("#seg-a").style.display="none"; $("#liste-actus").innerHTML = `<li class="vide">Pas d'actualités.</li>`; return; }
+  if (!cles.includes(etat.actu)) etat.actu = cles[0];
+  $("#seg-a").innerHTML = cles.map(k=>`<button data-v="${k}" class="${k===etat.actu?"on":""}">${k==="Paris"?"Bourse de Paris":"Wall Street"}</button>`).join("");
+  $("#seg-a").querySelectorAll("button").forEach(b => b.onclick = () => { etat.actu=b.dataset.v; actus(); });
+  $("#liste-actus").innerHTML = listeNews(F[etat.actu]);
+}
+function infos(){
+  const g = D.global, m = D.meta, S = D.sources||[];
+  const age = x => x==null?"–":x<60?`${x} min`:x<1440?`${Math.round(x/60)} h`:`${Math.round(x/1440)} j`;
+  $("#v-infos").innerHTML = `
+    <div class="tiles">
+      <div><div class="k">Actions analysées</div><div class="v">${m.nb_analysees}</div></div>
+      <div><div class="k">Réussite historique</div><div class="v">${g.taux_reussite==null?"–":Math.round(g.taux_reussite*100)+" %"}</div></div>
+      <div><div class="k">Rendement moyen / trade</div><div class="v">${pct(g.rendement_moyen,2)}</div></div>
+      <div><div class="k">Signaux testés (3 ans)</div><div class="v">${g.n}</div></div>
+    </div>
+    ${S.length?`<div class="bloc"><h3>Sources de news · ${m.news_le||""}</h3><div class="src">${S.map(s=>`<div><span class="${s.ok?"ok":"ko"}">${esc(s.nom)}</span><span class="tk">${s.ok?`${s.articles} art. · ${age(s.age_min)}`:"sans réponse"}</span></div>`).join("")}</div></div>`:""}
+    <div class="bloc"><h3>Comment lire l'app</h3>
+      <p class="p"><b>Opportunité</b> : action en tendance haussière, tombée en survente, qui vient de faire une bougie de retournement. <b>À surveiller</b> : survente sans retournement, ou résultats imminents. <b>À éviter</b> : la baisse s'explique par une mauvaise nouvelle grave.</p>
+      <p class="p">Le <b>score /100</b> combine technique (40), gain/risque (10), historique (10), marché (10), fondamentaux et analystes (15), news (15).</p>
+      <p class="p">Outil d'aide à la décision, pas un conseil en investissement. Lis toujours les articles avant d'agir.</p>
+    </div>
+    <p class="p" style="text-align:center;margin-top:14px"><a href="ordinateur.html">Version ordinateur</a></p>`;
+}
+
+/* ------------------------------------------------------------------ fiche */
+function ouvrir(t, silencieux){
+  const o = D?.opportunites.find(x=>x.ticker===t);
+  if (!o) return;
+  etat.sel = t;
+  if (!silencieux && location.hash !== "#"+t) history.pushState(null, "", "#"+t);
+  const f = o.fondamentaux, s = o.news_synthese, h = o.historique, st = VS[o.verdict_code];
+  const r = x => pct(x/o.cours-1);
+  const jRes = f?.prochains_resultats ? Math.round((new Date(f.prochains_resultats)-new Date(new Date().toDateString()))/864e5) : null;
+  etoile();
+  $("#fc").innerHTML = `
+    <h2>${esc(o.nom)}</h2><div class="tk">${o.ticker} · ${o.marche}${f?.secteur?" · "+esc(f.secteur):""} · données au ${new Date(o.date).toLocaleDateString("fr-FR")}</div>
+    <div class="verdict" style="background:var(--${st}-bg, var(--neutral-bg));color:var(--${st})">${esc(o.verdict)} · ${o.score}/100</div>
+    ${o.alertes.length?`<ul class="al">${o.alertes.map(a=>`<li>${esc(a)}</li>`).join("")}</ul>`:""}
+    <div class="grille">
+      <div><div class="k">Cours</div><div class="v">${px(o.cours,o)}</div><div class="s ${o.var_jour>=0?"pos":"neg"}">${pct(o.var_jour)} aujourd'hui</div></div>
+      <div><div class="k">Gain / risque</div><div class="v">${o.rr==null?"–":num(o.rr,2)}</div><div class="s">RSI 14 : ${num(o.rsi14,0)}</div></div>
+      <div><div class="k">Stop ${o.statut==="aucun"?"indicatif":"suggéré"}</div><div class="v neg">${px(o.stop,o)}</div><div class="s">${r(o.stop)}</div></div>
+      <div><div class="k">Objectif ${o.statut==="aucun"?"indicatif":""}</div><div class="v pos">${px(o.objectif,o)}</div><div class="s">${r(o.objectif)}</div></div>
+    </div>
+    <div class="bloc"><h3>Cours sur 6 mois</h3>
+      <div class="legend"><span><i style="background:var(--series-1)"></i>Cours</span><span><i style="background:var(--series-2)"></i>MM 20</span><span><i style="background:var(--series-3)"></i>MM 200</span><span><i style="border-top:2px dashed var(--critical)"></i>Stop</span><span><i style="border-top:2px dashed var(--good)"></i>Objectif</span></div>
+      <div class="chart" id="ch"></div></div>
+    ${s?`<div class="bloc"><h3>News · ${s.nb_7j} sur 7 jours</h3>${o.news.length?`<ul class="nl">${listeNews(o.news.slice(0,8))}</ul>`:`<p class="p">Aucun article récent : la baisse semble plutôt technique.</p>`}</div>`:""}
+    <div class="bloc"><h3>Détail du score</h3><div class="bd">${Object.entries(o.detail_score).map(([k,v])=>`<span>${k}</span><i><b style="width:${v.points/v.max*100}%"></b></i><span>${v.points}/${v.max}</span>`).join("")}</div></div>
+    ${f?`<div class="bloc"><h3>Fondamentaux & analystes</h3><div class="f3">
+      <div><div class="k">Consensus</div><div class="v">${cons(f.consensus)}${f.nb_analystes?` <span class="tk">(${f.nb_analystes})</span>`:""}</div></div>
+      <div><div class="k">Objectif analystes</div><div class="v">${px(f.objectif_analystes,o)} <span class="tk">${f.objectif_analystes?pct(f.objectif_analystes/o.cours-1,0):""}</span></div></div>
+      <div><div class="k">Prochains résultats</div><div class="v">${f.prochains_resultats?new Date(f.prochains_resultats).toLocaleDateString("fr-FR"):"–"} <span class="tk">${jRes!=null&&jRes>=0?"J-"+jRes:""}</span></div></div>
+      <div><div class="k">PER</div><div class="v">${num(f.per)}</div></div>
+      <div><div class="k">Marge nette</div><div class="v">${pct(f.marge_nette)}</div></div>
+      <div><div class="k">Croissance CA</div><div class="v">${pct(f.croissance_ca)}</div></div>
+    </div></div>`:""}
+    <div class="bloc"><h3>Historique technique</h3><p class="p" style="margin:0">${h.n?`${h.n} signaux passés sur 3 ans · ${Math.round(h.taux_reussite*100)} % gagnants · ${pct(h.rendement_moyen,2)} en moyenne`:"Aucun signal passé comparable."}</p></div>`;
+  $("#fiche").classList.add("on"); $("#fiche").setAttribute("aria-hidden","false");
+  if (!silencieux) $("#fiche").scrollTop = 0;
+  requestAnimationFrame(() => graphe(o));
+}
+function fermer(){ etat.sel = null; $("#fiche").classList.remove("on"); $("#fiche").setAttribute("aria-hidden","true"); }
+function etoile(){
+  const on = favoris.includes(etat.sel);
+  $("#etoile").innerHTML = `<svg viewBox="0 0 24 24" fill="${on?"var(--warning)":"none"}" stroke="${on?"var(--warning)":"var(--accent)"}" stroke-width="2" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg>`;
+}
+
+/* ------------------------------------------------------------------ graphique */
+function graphe(o){
+  const box = $("#ch"); if (!box) return;
+  const G = o.graph, n = G.dates.length, W = box.clientWidth || 340, H1 = 190, H2 = 64, gap = 16, top = 6, pr = 40;
+  const H = top+H1+gap+H2+18;
+  const vals = [...G.close,...G.bb_haut,...G.bb_bas,...G.sma200,o.stop,o.objectif].filter(v=>v!=null);
+  let lo = Math.min(...vals), hi = Math.max(...vals); const mg=(hi-lo)*.05; lo-=mg; hi+=mg;
+  const x = i => i*(W-pr)/(n-1), y = v => top+(hi-v)/(hi-lo)*H1, y2 = v => top+H1+gap+(100-v)/100*H2;
+  const ch = (a,f) => { let d="",on=false; a.forEach((v,i)=>{ if(v==null){on=false;return;} d+=(on?"L":"M")+x(i).toFixed(1)+","+f(v).toFixed(1); on=true; }); return d; };
+  const idx = [...Array(n).keys()].filter(i=>G.bb_haut[i]!=null);
+  const band = idx.length ? "M"+idx.map(i=>`${x(i).toFixed(1)},${y(G.bb_haut[i]).toFixed(1)}`).join("L")+"L"+[...idx].reverse().map(i=>`${x(i).toFixed(1)},${y(G.bb_bas[i]).toFixed(1)}`).join("L")+"Z" : "";
+  const ticks = [0,1,2,3].map(k=>lo+(hi-lo)*k/3);
+  const mois = []; G.dates.forEach((d,i)=>{ if(i>0&&d.slice(5,7)!==G.dates[i-1].slice(5,7)) mois.push(i); });
+  const niv = (v,c) => `<line x1="0" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="${c}" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Cours et RSI de ${esc(o.nom)}">
+    ${ticks.map(v=>`<line x1="0" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${W-pr+5}" y="${y(v)+4}" font-size="10.5" fill="var(--text-muted)">${v.toFixed(v<20?2:0)}</text>`).join("")}
+    ${mois.map(i=>`<text x="${x(i)}" y="${H-3}" font-size="10.5" fill="var(--text-muted)" text-anchor="middle">${new Date(G.dates[i]).toLocaleDateString("fr-FR",{month:"short"})}</text>`).join("")}
+    <path d="${band}" fill="var(--band)"/>
+    <path d="${ch(G.sma200,y)}" fill="none" stroke="var(--series-3)" stroke-width="2"/>
+    <path d="${ch(G.sma20,y)}" fill="none" stroke="var(--series-2)" stroke-width="2"/>
+    <path d="${ch(G.close,y)}" fill="none" stroke="var(--series-1)" stroke-width="2"/>
+    ${niv(o.stop,"var(--critical)")}${niv(o.objectif,"var(--good)")}
+    <text x="0" y="${top+H1+gap-3}" font-size="10.5" fill="var(--text-secondary)">RSI 14</text>
+    <rect x="0" y="${y2(30)}" width="${W-pr}" height="${y2(0)-y2(30)}" fill="var(--critical-bg)" opacity=".8"/>
+    ${[30,70].map(v=>`<line x1="0" x2="${W-pr}" y1="${y2(v)}" y2="${y2(v)}" stroke="var(--grid)"/><text x="${W-pr+5}" y="${y2(v)+4}" font-size="10.5" fill="var(--text-muted)">${v}</text>`).join("")}
+    <path d="${ch(G.rsi14,y2)}" fill="none" stroke="var(--series-1)" stroke-width="2"/>
+    <line id="xh" y1="${top}" y2="${top+H1+gap+H2}" stroke="var(--text-muted)" style="display:none"/>
+    <circle id="xd" r="4.5" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2" style="display:none"/>
+  </svg><div class="tip" id="tip"></div>`;
+  const tip = $("#tip"), xh = $("#xh"), xd = $("#xd");
+  const montrer = cx => {
+    const rc = box.getBoundingClientRect(), p = (cx-rc.left)*W/rc.width;
+    const i = Math.max(0, Math.min(n-1, Math.round(p/((W-pr)/(n-1)))));
+    xh.setAttribute("x1",x(i)); xh.setAttribute("x2",x(i)); xh.style.display="";
+    if (G.close[i]!=null){ xd.setAttribute("cx",x(i)); xd.setAttribute("cy",y(G.close[i])); xd.style.display=""; }
+    tip.innerHTML = `<div style="color:var(--text-secondary)">${new Date(G.dates[i]).toLocaleDateString("fr-FR",{day:"numeric",month:"short"})}</div>
+      <div class="r"><span>Cours</span><b>${num(G.close[i],2)}</b></div><div class="r"><span>MM 20</span><b>${num(G.sma20[i],2)}</b></div><div class="r"><span>RSI</span><b>${num(G.rsi14[i],0)}</b></div>`;
+    tip.style.display="block";
+    const sx = x(i)*rc.width/W; tip.style.left = (sx > rc.width/2 ? sx - tip.offsetWidth - 10 : sx + 10) + "px";
+  };
+  const cacher = () => { tip.style.display="none"; xh.style.display="none"; xd.style.display="none"; };
+  box.onpointermove = e => montrer(e.clientX); box.onpointerdown = e => montrer(e.clientX);
+  box.onpointerleave = cacher; box.onpointerup = e => { if (e.pointerType !== "mouse") setTimeout(cacher, 1800); };
+}
+
+/* ------------------------------------------------------------------ navigation */
+const TITRES = {signaux:"Signaux", suivi:"Mes actions", actus:"Actualités", infos:"Infos"};
+document.querySelectorAll("#tabbar button").forEach(b => b.onclick = () => {
+  etat.tab = b.dataset.t;
+  document.querySelectorAll("#tabbar button").forEach(x => x.classList.toggle("on", x===b));
+  document.querySelectorAll(".vue").forEach(v => v.classList.toggle("on", v.id==="v-"+etat.tab));
+  $("#titre").textContent = TITRES[etat.tab];
+  $("#chips").style.display = etat.tab==="signaux" ? "" : "none";
+  window.scrollTo(0,0);
+});
+$("#seg-v").onclick = e => { const b=e.target.closest("button"); if(!b) return; etat.v=b.dataset.v; document.querySelectorAll("#seg-v button").forEach(x=>x.classList.toggle("on",x===b)); signaux(); };
+$("#mini-m").onclick = e => { const b=e.target.closest("button"); if(!b) return; etat.m=b.dataset.v; document.querySelectorAll("#mini-m button").forEach(x=>x.classList.toggle("on",x===b)); signaux(); };
+$("#retour").onclick = () => { if (location.hash) history.back(); else fermer(); };
+$("#etoile").onclick = () => {
+  const t = etat.sel; if (!t) return;
+  favoris = favoris.includes(t) ? favoris.filter(x=>x!==t) : [...favoris, t];
+  ecrire("favoris", favoris); etoile(); suivi(); signaux();
+};
+$("#rafr").onclick = () => charger(true);
+window.addEventListener("popstate", () => { const t = location.hash.slice(1); if (t) ouvrir(decodeURIComponent(t), true); else fermer(); });
+// glisser depuis le bord gauche pour revenir (comme sur iOS)
+let x0 = null;
+$("#fiche").addEventListener("touchstart", e => { x0 = e.touches[0].clientX < 30 ? e.touches[0].clientX : null; }, {passive:true});
+$("#fiche").addEventListener("touchend", e => { if (x0!=null && e.changedTouches[0].clientX - x0 > 80) $("#retour").click(); x0 = null; }, {passive:true});
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") charger(); });
+setInterval(() => { if (document.visibilityState === "visible") charger(); }, 3*60*1000);
+setInterval(majTexte, 30*1000);
+window.addEventListener("resize", () => { const o = D?.opportunites.find(x=>x.ticker===etat.sel); if (o) graphe(o); });
+
+const autonome = window.navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+if (!autonome && /iPhone|iPad/.test(navigator.userAgent)) $("#install").style.display = "block";
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+const h0 = decodeURIComponent(location.hash.slice(1));
+charger().then(() => { if (h0) ouvrir(h0, true); });
+</script>
+</body>
+</html>

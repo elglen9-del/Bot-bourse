@@ -1,0 +1,153 @@
+# Bot Bourse : scanner « rebond sur survente »
+
+Scanne les actions de Paris (CAC 40 + SBF 120) et des US (S&P 500 + Nasdaq-100),
+repère celles qui ont subi un repli excessif dans une tendance haussière, puis vérifie
+pour chacune **les news du moment, les fondamentaux, l'avis des analystes, le calendrier
+des résultats et la tendance du marché**. Le tableau de bord classe les actions par score
+avec un verdict (Opportunité forte / Opportunité / À surveiller / Attendre / Éviter),
+un stop et un objectif suggérés.
+
+## App iPhone
+
+Le bot peut tourner en ligne (GitHub, gratuit, toutes les 15 min) et publier une web app
+à installer sur l'écran d'accueil de l'iPhone, avec notifications push via l'app ntfy.
+Guide pas à pas : **INSTALLATION_IPHONE.md**.
+
+En local, `python scanner.py --site site` génère aussi l'app dans le dossier `site/`.
+Pour les notifications en local : `export NTFY_TOPIC=ton-sujet` avant de lancer le bot.
+
+**Actions suivies** : liste-les dans `suivi.txt` (une par ligne). Elles sont analysées à
+chaque passage même sans signal, et déclenchent une notification en cas de signal ou de
+mauvaise nouvelle.
+
+## Installation (une seule fois)
+
+1. Installer Python 3.10 ou plus récent : https://www.python.org/downloads/
+   (sous Windows, cocher « Add Python to PATH »).
+2. Dans un terminal, depuis ce dossier :
+   ```
+   pip install -r requirements.txt
+   ```
+
+## Utilisation
+
+```
+python scanner.py                   # Paris + US (~650 actions, 2 à 4 min)
+python scanner.py --marches paris   # Paris seulement (rapide)
+python scanner.py --verifier        # teste toutes les sources depuis ta connexion
+python scanner.py --live 15         # mode direct : news toutes les 3 min, scan complet toutes les 15 min
+python scanner.py --live 15 --news-min 1   # news chaque minute
+python scanner.py --sans-news       # plus rapide : sans news ni fondamentaux
+python scanner.py --demo            # données simulées, pour tester sans internet
+```
+
+En mode direct, laisse le terminal ouvert : la page du tableau de bord se recharge toute
+seule à chaque rafraîchissement. Les articles apparus depuis le passage précédent sont
+marqués **NOUVEAU**, et un panneau en bas indique, pour chaque source, si elle a répondu et
+l'âge de sa news la plus récente. Pendant la séance, Yahoo fournit des cours avec ~15 min de retard.
+
+**Lance `--verifier` au premier usage** : il teste les cours, les fondamentaux et chaque
+source de news, et affiche l'âge de la news la plus récente de chacune.
+
+### Optimisations
+- **Cache des cours** (dossier `cache/`) : 3 ans téléchargés une seule fois, puis seulement
+  le dernier mois à chaque scan → scan complet beaucoup plus rapide dès le 2ᵉ lancement.
+- **Fondamentaux gardés 12 h** : ils ne changent pas en séance, seules les news sont rechargées.
+- **News en parallèle** (8 actions à la fois) et flux directs téléchargés une seule fois par passage.
+- **Mode direct en deux vitesses** : news toutes les 3 min (réglable), cours et technique toutes les 15 min.
+
+### Sources de news
+| Source | Couverture | Clé |
+|---|---|---|
+| Google News (requête 48 h + requête 7 jours) | toutes les grandes rédactions FR et US | non |
+| Yahoo Finance (API + flux RSS par action) | dépêches par action | non |
+| Flux directs : Les Echos, Boursorama, Zonebourse, Capital, Investing.com, CNBC, MarketWatch, Yahoo | brèves de marché, rapprochées des actions par leur nom | non |
+| Finnhub (optionnel) | dépêches US très réactives | clé gratuite sur finnhub.io → variable `FINNHUB_API_KEY` |
+
+Les adresses des flux directs sont dans `FLUX_DIRECTS` en haut de `news.py` : un flux qui
+ne répond pas est ignoré, `--verifier` te dit lesquels marchent chez toi.
+
+Ou double-clic sur `lancer_windows.bat` / `lancer_mac.command`.
+
+Le scan produit :
+- `dashboard.html` : le tableau de bord (s'ouvre tout seul dans le navigateur) ;
+- `opportunites.csv` : la même liste, pour Excel.
+
+**Quand le lancer ?** Les données sont journalières : lance-le après la clôture
+(Paris 17 h 35, New York 22 h heure de Paris) ou le matin avant l'ouverture.
+
+## La stratégie
+
+| Étape | Règle |
+|---|---|
+| Tendance de fond | cours au-dessus de la moyenne mobile 200 jours |
+| Survente | RSI 14 < 35 ou RSI 2 < 10, **et** cours sous la bande de Bollinger basse (%B < 0,10), dans les 3 dernières séances |
+| Confirmation | bougie de retournement : clôture > ouverture et > clôture de la veille |
+| Liquidité | au moins 5 M€/$ échangés par jour en moyenne |
+| Stop | cours − 1,5 × ATR 14 |
+| Objectif | moyenne 20 jours (au minimum cours + 1 × ATR) |
+
+## Les dimensions de la recommandation
+
+**Score /100** en six familles (poids modifiables dans `score.py`, dictionnaire `POIDS`) :
+
+| Famille | Points | Ce qui est mesuré |
+|---|---|---|
+| Technique | 40 | profondeur de la survente (15), tendance de fond MM50/MM200 (10), bougie de retournement + volume (10), volume de capitulation pendant la baisse (5) |
+| Gain/risque | 10 | distance à l'objectif / distance au stop |
+| Historique | 10 | réussite des signaux passés sur cette action (3 ans) |
+| Marché | 10 | tendance de l'indice (CAC 40 ou S&P 500) + force relative de l'action sur 6 mois |
+| Fondamentaux | 15 | consensus des analystes, potentiel jusqu'à leur objectif moyen, marge nette, endettement, croissance du CA |
+| News | 15 | tonalité des articles des 7 derniers jours, pondérée par récence et fiabilité de la source ; pénalité si résultats dans les 5 jours |
+
+**News en direct** (`news.py`) : Google News (qui agrège Boursorama, Les Echos, Zonebourse,
+BFM Bourse, Investir, Reuters, CNBC, MarketWatch…) + Yahoo Finance, en français pour Paris et
+en anglais pour les US. Chaque titre est noté par un lexique financier FR/EN. Les **mauvaises
+nouvelles graves** (avertissement sur résultats, abaissement des prévisions, enquête, fraude,
+augmentation de capital…) font passer l'action en **« Éviter »** quel que soit son score :
+pour une stratégie de rebond, une baisse expliquée par une vraie mauvaise nouvelle rebondit
+beaucoup moins souvent. Les listes de mots-clés et de sources fiables sont modifiables en haut de `news.py`.
+
+**Alertes automatiques** : résultats imminents, dividende détaché récemment, marché baissier,
+ventes à découvert élevées (US), cours déjà au-dessus de l'objectif des analystes, chute brutale.
+
+**Backtest intégré** : pour chaque action, le bot rejoue tous les signaux des
+3 dernières années (achat à l'ouverture suivante, sortie au stop, à l'objectif ou après
+10 séances). Les bandeaux du haut donnent le résultat global ; chaque fiche donne celui de l'action.
+
+## Régler la stratégie
+
+Tous les paramètres sont en haut de `strategie.py` (classe `Parametres`) :
+seuils RSI, taille du stop, durée maximale, filtre de tendance, liquidité minimale…
+Après chaque modification, relance le scan et regarde si le backtest global s'améliore.
+Attention au sur-ajustement : un réglage qui marche parfaitement sur le passé marche rarement aussi bien ensuite.
+
+Pour ajouter/retirer des actions : `univers.py`.
+
+## Lancer automatiquement chaque soir
+
+- **Windows** : Planificateur de tâches → Créer une tâche de base → quotidienne à 22 h 30
+  → programme `lancer_windows.bat`.
+- **Mac / Linux** : `crontab -e` puis
+  `30 22 * * 1-5 cd /chemin/vers/bot_bourse && python3 scanner.py`
+
+## Limites à connaître
+
+- Données Yahoo Finance gratuites : fiables pour du journalier, mais pas officielles,
+  et parfois un ticker manque ou un cours est corrigé le lendemain.
+- L'analyse des news se fait par mots-clés : elle peut se tromper sur un titre ambigu ou ironique,
+  et rater une news absente de Google News / Yahoo. Lis toujours les articles avant d'agir.
+- Aucune source gratuite ne garantit 100 % des news en temps réel : Google News a quelques
+  minutes de décalage, les articles payants n'apparaissent que par leur titre, et une news
+  absente de toutes ces sources passera inaperçue.
+- Les news et fondamentaux ne sont récupérés que pour les candidats techniques (20 à 60 actions),
+  et ne sont pas inclus dans le backtest (pas d'historique gratuit).
+- Le backtest ne compte ni frais de courtage, ni glissement, ni impôts.
+- C'est un outil de détection, pas un conseil en investissement.
+
+## Pistes d'évolution
+
+- Alerte Telegram ou email quand un signal confirmé apparaît
+- Analyse des news par une IA (plus fine que les mots-clés)
+- Ajout d'autres stratégies (cassure, pull-back) avec leur propre onglet
+- Suivi des positions ouvertes (journal de trading)

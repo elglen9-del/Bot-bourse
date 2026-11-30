@@ -1,0 +1,127 @@
+"""Score final sur 100 et verdict, à partir de toutes les dimensions.
+
+Poids des familles (modifiables dans POIDS) :
+  Technique 40 · Gain/risque 10 · Historique 10 · Marché 10 · Fondamentaux 15 · News 15
+"""
+from __future__ import annotations
+
+from fondamentaux import jours_jusqua
+
+POIDS = {
+    "Survente": 15, "Tendance": 10, "Retournement": 10, "Capitulation": 5,
+    "Gain/risque": 10, "Historique": 10, "Marché": 10, "Fondamentaux": 15, "News": 15,
+}
+FAMILLES = {
+    "Technique": ["Survente", "Tendance", "Retournement", "Capitulation"],
+    "Gain/risque": ["Gain/risque"], "Historique": ["Historique"], "Marché": ["Marché"],
+    "Fondamentaux": ["Fondamentaux"], "News": ["News"],
+}
+RESULTATS_PROCHES = 5      # jours : publication de résultats imminente = risque de gap
+RESULTATS_BLOQUANTS = 2
+
+
+def c01(x) -> float:
+    if x is None or x != x:
+        return 0.0
+    return float(min(max(x, 0.0), 1.0))
+
+
+def _technique(t: dict) -> dict:
+    return {
+        "Survente": 0.5 * c01((40 - t["rsi14_min"]) / 20) + 0.5 * c01((0.2 - t["pctb_min"]) / 0.4),
+        "Tendance": (0.6 if t["tendance"] else 0) + (0.4 if t["mm50_sup_mm200"] else 0),
+        "Retournement": (0.8 if t["confirmation"] else 0) + (0.2 if t["confirmation"] and t["vol_ratio"] >= 1.2 else 0),
+        # gros volume pendant la baisse = vendeurs « lessivés », rebond souvent plus net
+        "Capitulation": c01((t["vol_max_repli"] - 1.0) / 1.0),
+    }
+
+
+def _marche(ctx: dict | None, rs: float | None) -> float:
+    if not ctx:
+        return 0.5
+    regime = (0.6 if ctx["au_dessus_mm200"] else 0) + (0.4 if ctx["au_dessus_mm50"] else 0)
+    force = 0.5 if rs is None else c01((rs + 0.05) / 0.25)
+    return 0.5 * regime + 0.5 * force
+
+
+def _fondamentaux(f: dict | None, cours: float) -> float:
+    if not f:
+        return 0.5
+    # consensus des analystes (1 = achat fort, 5 = vente)
+    if f["consensus"] is not None and (f["nb_analystes"] or 0) >= 3:
+        cons = c01((3.2 - f["consensus"]) / 1.7)
+    else:
+        cons = 0.4
+    pot = c01((f["objectif_analystes"] / cours - 1) / 0.25) if f["objectif_analystes"] else 0.4
+    q = 0.0
+    m = f["marge_nette"]
+    q += 0.4 if m is not None and m > 0.08 else 0.2 if m is not None and m > 0 else 0.1 if m is None else 0
+    d = f["dette_capitaux"]
+    q += 0.3 if d is not None and d < 100 else 0.15 if d is None else 0
+    g = f["croissance_ca"]
+    q += 0.3 if g is not None and g > 0 else 0.15 if g is None else 0
+    return (cons + pot + q) / 3
+
+
+def _news(s: dict | None, f: dict | None) -> float:
+    if not s:
+        return 0.55
+    if s["grave"]:
+        return 0.0
+    # Pas d'actualité négative pendant un repli = baisse plutôt « technique » → favorable
+    base = 0.6 + 0.4 * s["sentiment"]
+    j = jours_jusqua(f.get("prochains_resultats")) if f else None
+    if j is not None and 0 <= j <= RESULTATS_PROCHES:
+        base -= 0.3
+    return c01(base)
+
+
+def calculer(fiche: dict, ctx: dict | None, rs: float | None, fond: dict | None, synth: dict | None) -> None:
+    """Complète la fiche avec score, détail, verdict et alertes supplémentaires."""
+    parts = _technique(fiche["technique"])
+    parts["Gain/risque"] = c01((fiche["rr"] or 0) / 2)
+    h = fiche["historique"]
+    parts["Historique"] = c01((h["taux_reussite"] - 0.4) / 0.3) if h["n"] >= 3 else 0.35
+    parts["Marché"] = _marche(ctx, rs)
+    parts["Fondamentaux"] = _fondamentaux(fond, fiche["cours"])
+    parts["News"] = _news(synth, fond)
+
+    detail = {k: round(parts[k] * POIDS[k], 1) for k in POIDS}
+    fiche["detail_score"] = {
+        fam: {"points": round(sum(detail[k] for k in ks)), "max": sum(POIDS[k] for k in ks)}
+        for fam, ks in FAMILLES.items()
+    }
+    fiche["score"] = int(round(sum(detail.values())))
+    fiche["force_relative"] = rs
+
+    # ---- alertes complémentaires
+    al = fiche["alertes"]
+    j_res = jours_jusqua(fond.get("prochains_resultats")) if fond else None
+    j_div = jours_jusqua(fond.get("ex_dividende")) if fond else None
+    if synth and synth["grave"]:
+        al.insert(0, f"Mauvaise nouvelle récente : « {synth['titre_grave']} »")
+    if j_res is not None and 0 <= j_res <= RESULTATS_PROCHES:
+        al.append(f"Résultats publiés dans {j_res} jour(s) : risque de forte variation")
+    if j_div is not None and -5 <= j_div <= 0:
+        al.append("Dividende détaché récemment : une partie de la baisse est mécanique")
+    if ctx and ctx["regime"] == "baissier":
+        al.append("Marché global en tendance baissière : les rebonds sont moins fiables")
+    if fond and fond.get("vad_flottant") and fond["vad_flottant"] > 0.15:
+        al.append(f"Ventes à découvert élevées ({fond['vad_flottant']*100:.0f} % du flottant)")
+    if fond and fond.get("objectif_analystes") and fond["objectif_analystes"] < fiche["cours"]:
+        al.append("Cours déjà au-dessus de l'objectif moyen des analystes")
+
+    # ---- verdict
+    if synth and synth["grave"]:
+        v, code = "Éviter : baisse liée à une mauvaise nouvelle", "eviter"
+    elif j_res is not None and 0 <= j_res <= RESULTATS_BLOQUANTS:
+        v, code = "Attendre la publication des résultats", "attendre"
+    elif fiche["statut"] == "confirme" and fiche["score"] >= 65:
+        v, code = "Opportunité forte", "forte"
+    elif fiche["statut"] == "confirme":
+        v, code = "Opportunité", "opportunite"
+    elif fiche["statut"] == "formation":
+        v, code = "À surveiller (retournement pas encore confirmé)", "surveiller"
+    else:
+        v, code = "Pas de signal pour l'instant", "neutre"
+    fiche["verdict"], fiche["verdict_code"] = v, code
