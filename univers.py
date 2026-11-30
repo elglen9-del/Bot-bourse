@@ -36,6 +36,47 @@ PARIS = {
     "EXENS.PA": "Exosens", "CARM.PA": "Carmila", "MERY.PA": "Mercialys", "SESG.PA": "SES",
 }
 
+ALLEMAGNE = {  # DAX 40
+    "SAP.DE": "SAP", "SIE.DE": "Siemens", "ALV.DE": "Allianz", "DTE.DE": "Deutsche Telekom",
+    "MBG.DE": "Mercedes-Benz", "BMW.DE": "BMW", "BAS.DE": "BASF", "BAYN.DE": "Bayer",
+    "MUV2.DE": "Munich Re", "IFX.DE": "Infineon", "DBK.DE": "Deutsche Bank", "ADS.DE": "Adidas",
+    "DHL.DE": "DHL Group", "RWE.DE": "RWE", "EOAN.DE": "E.ON", "VOW3.DE": "Volkswagen",
+    "HEN3.DE": "Henkel", "MRK.DE": "Merck KGaA", "BEI.DE": "Beiersdorf", "CBK.DE": "Commerzbank",
+    "DB1.DE": "Deutsche Börse", "FRE.DE": "Fresenius", "HNR1.DE": "Hannover Re", "MTX.DE": "MTU Aero Engines",
+    "P911.DE": "Porsche", "PAH3.DE": "Porsche SE", "RHM.DE": "Rheinmetall", "SHL.DE": "Siemens Healthineers",
+    "SY1.DE": "Symrise", "VNA.DE": "Vonovia", "ZAL.DE": "Zalando", "CON.DE": "Continental",
+    "ENR.DE": "Siemens Energy", "HEI.DE": "Heidelberg Materials", "DTG.DE": "Daimler Truck",
+    "BNR.DE": "Brenntag", "SRT3.DE": "Sartorius", "QIA.DE": "Qiagen", "G1A.DE": "GEA Group", "FME.DE": "Fresenius Medical Care",
+}
+
+EUROPE = {  # grandes valeurs de la zone euro hors France et Allemagne
+    "ASML.AS": "ASML", "INGA.AS": "ING", "AD.AS": "Ahold Delhaize", "PHIA.AS": "Philips",
+    "ADYEN.AS": "Adyen", "PRX.AS": "Prosus", "WKL.AS": "Wolters Kluwer", "HEIA.AS": "Heineken",
+    "ISP.MI": "Intesa Sanpaolo", "UCG.MI": "UniCredit", "ENEL.MI": "Enel", "ENI.MI": "Eni",
+    "RACE.MI": "Ferrari", "G.MI": "Generali", "SAN.MC": "Banco Santander", "IBE.MC": "Iberdrola",
+    "ITX.MC": "Inditex", "BBVA.MC": "BBVA", "NOKIA.HE": "Nokia", "NDA-FI.HE": "Nordea",
+    "KBC.BR": "KBC", "ABI.BR": "AB InBev", "UCB.BR": "UCB", "KNEBV.HE": "Kone",
+}
+
+JAPON = {  # grandes valeurs de la Bourse de Tokyo
+    "7203.T": "Toyota", "6758.T": "Sony", "9984.T": "SoftBank Group", "8306.T": "Mitsubishi UFJ",
+    "6861.T": "Keyence", "9432.T": "NTT", "8035.T": "Tokyo Electron", "6098.T": "Recruit",
+    "4063.T": "Shin-Etsu Chemical", "9983.T": "Fast Retailing", "7974.T": "Nintendo",
+    "8058.T": "Mitsubishi Corp", "8001.T": "Itochu", "8031.T": "Mitsui & Co", "6501.T": "Hitachi",
+    "4502.T": "Takeda", "6367.T": "Daikin", "7267.T": "Honda", "8316.T": "Sumitomo Mitsui FG",
+    "8411.T": "Mizuho", "6902.T": "Denso", "4568.T": "Daiichi Sankyo", "6954.T": "Fanuc",
+    "7741.T": "Hoya", "4519.T": "Chugai Pharma", "6273.T": "SMC", "6981.T": "Murata",
+    "9433.T": "KDDI", "2914.T": "Japan Tobacco", "4661.T": "Oriental Land", "6594.T": "Nidec",
+    "7751.T": "Canon", "8766.T": "Tokio Marine", "6702.T": "Fujitsu", "6503.T": "Mitsubishi Electric",
+    "4901.T": "Fujifilm", "6146.T": "Disco", "6857.T": "Advantest", "7011.T": "Mitsubishi Heavy",
+    "6752.T": "Panasonic", "9022.T": "JR Central", "8801.T": "Mitsui Fudosan", "4543.T": "Terumo",
+    "6762.T": "TDK", "5108.T": "Bridgestone", "7733.T": "Olympus", "4452.T": "Kao", "2802.T": "Ajinomoto",
+    "8002.T": "Marubeni", "8053.T": "Sumitomo Corp", "6723.T": "Renesas", "7182.T": "Japan Post Bank",
+}
+
+MARCHES = {"paris": "Paris", "us": "US", "allemagne": "Allemagne", "europe": "Europe", "japon": "Japon"}
+DEVISES = {"Paris": "€", "Allemagne": "€", "Europe": "€", "US": "$", "Japon": "¥"}
+
 # Secours si la liste S&P 500 ne peut pas être téléchargée
 US_SECOURS = {
     "AAPL": "Apple", "MSFT": "Microsoft", "NVDA": "Nvidia", "AMZN": "Amazon", "GOOGL": "Alphabet",
@@ -86,8 +127,12 @@ def nasdaq100() -> dict:
 
 
 def construire_univers(marches: list[str]) -> dict[str, dict]:
-    """Renvoie {ticker: {"nom": ..., "marche": "Paris" | "US"}}."""
+    """Renvoie {ticker: {"nom": ..., "marche": "Paris" | "US" | "Allemagne" | "Europe" | "Japon"}}."""
     univers = {}
+    for cle, liste in (("allemagne", ALLEMAGNE), ("europe", EUROPE), ("japon", JAPON)):
+        if cle in marches:
+            for tk, nom in liste.items():
+                univers[tk] = {"nom": nom, "marche": MARCHES[cle]}
     if "paris" in marches:
         for tk, nom in PARIS.items():
             univers[tk] = {"nom": nom, "marche": "Paris"}

@@ -5,8 +5,8 @@ from datetime import date, datetime, timezone
 
 import pandas as pd
 
-INDICES = {"Paris": "^FCHI", "US": "^GSPC"}
-NOMS_INDICES = {"^FCHI": "CAC 40", "^GSPC": "S&P 500"}
+INDICES = {"Paris": "^FCHI", "US": "^GSPC", "Allemagne": "^GDAXI", "Europe": "^STOXX50E", "Japon": "^N225"}
+NOMS_INDICES = {"^FCHI": "CAC 40", "^GSPC": "S&P 500", "^GDAXI": "DAX", "^STOXX50E": "Euro Stoxx 50", "^N225": "Nikkei 225"}
 
 
 def _num(x):
