@@ -317,7 +317,11 @@ function signaux(){
   const L = actives().filter(o => GR[etat.v].includes(o.verdict_code) && (etat.m==="tous"||o.marche===etat.m)
     && (!sainesSeules || ["A","B"].includes(o.fondamentaux?.sante?.note)));
   const off = stratsOff.length ? `<p class="p">${stratsOff.length} stratégie(s) masquée(s) dans l'onglet Stratégies.</p>` : "";
-  $("#liste").innerHTML = (L.length ? L.map(carte).join("") : `<div class="vide">Rien dans cette catégorie pour l'instant.</div>`) + off;
+  const valid = Object.values(D.strategies||{}).flatMap(s => Object.entries(s.validation||{}).filter(([m,v])=>(v.valid?.n||0)>=100&&(v.valid?.moy||0)>0&&(v.train?.moy||0)>0).map(([m])=>`${s.nom} (${m})`));
+  const vide = etat.v==="opp"
+    ? `<div class="vide">Aucun signal d'une stratégie validée aujourd'hui.<br><br>C'est normal : seules les stratégies rentables sur 2011-2018 <b>et</b> 2019-2026 alimentent cet onglet${valid.length?` (${valid.map(esc).join(", ")})`:""}, et elles ne donnent que quelques signaux par semaine. Les autres signaux sont dans « À surveiller ».</div>`
+    : `<div class="vide">Rien dans cette catégorie pour l'instant.</div>`;
+  $("#liste").innerHTML = (L.length ? L.map(carte).join("") : vide) + off;
   brancher($("#liste"));
 }
 
