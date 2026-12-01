@@ -357,6 +357,34 @@ def fil_marche(marches: list[str], flux: dict[str, list[dict]] | None = None) ->
     return fil
 
 
+# ----------------------------------------------------------------------------- explication d'un mouvement
+_RX_MOUVEMENT = _rx("(bondit|bond|s'envole|flambe|grimpe|chute|plonge|s'effondre|decroche|degringole|recule|"
+                    "jumps?|soars?|surges?|rall(y|ies)|plunges?|tumbles?|sinks?|falls?|drops?|slumps?|"
+                    "shares? (up|down|rise|fall)|stock (up|down|rises|falls)|resultats|results|earnings|"
+                    "previsions|guidance|outlook|chiffre d'affaires|revenue|upgrade|downgrade|releve|abaisse)")
+
+
+def explications(articles: list[dict], maxi: int = 3, jours: float = 6) -> list[dict]:
+    """Articles qui expliquent le mieux un mouvement récent : récents, tranchés (ton marqué)
+    et parlant de cours, de résultats ou de recommandations, plutôt que le simple plus récent."""
+    maintenant = datetime.now(timezone.utc)
+    notes = []
+    for a in articles:
+        try:
+            age = (maintenant - datetime.fromisoformat(a["date"])).total_seconds() / 86400 if a.get("date") else 3
+        except ValueError:
+            age = 3
+        if age > jours:
+            continue
+        t = _sans_accents(a["titre"])
+        note = abs(a.get("score", 0)) * 2 + (1.5 if _RX_MOUVEMENT.search(t) else 0) + (2 if a.get("grave") else 0)
+        note += max(0, 1 - age / jours)
+        fiable = any(s in (a.get("source") or "").lower() for s in SOURCES_FIABLES)
+        notes.append((note + (0.5 if fiable else 0), a))
+    notes.sort(key=lambda x: -x[0])
+    return [a for _, a in notes[:maxi]]
+
+
 # ----------------------------------------------------------------------------- synthèse
 def synthese(articles: list[dict], maintenant: datetime | None = None) -> dict:
     """Agrège les articles : tonalité pondérée (récence + fiabilité de la source)."""

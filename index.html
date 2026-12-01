@@ -250,6 +250,32 @@ details.pli>summary .tk{margin-left:auto}
 .ptr.tourne svg{animation:t .9s linear infinite}
 button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ---------- mobile ---------- */
+button,.chip-f,.seg button,select{touch-action:manipulation}
+.carte{content-visibility:auto;contain-intrinsic-size:auto 110px}
+.carte:active,.chip-f:active,.btn:active,.rond:active{transform:scale(.97);transition:transform .08s}
+h1{font-size:28px}
+.actions-tete{display:flex;gap:8px}
+.actions-tete .rond{width:38px;height:38px}
+.actions-tete .rond.on{background:var(--accent);color:#fff}
+.chip-f{min-height:38px;padding:8px 13px;font-size:13.5px}
+.seg button{min-height:38px}
+.tabbar button{min-height:46px;font-size:10.5px}
+.carte-radar .c1{width:100%}
+.ligne-haut{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.ligne-haut .c2{text-align:right;flex:none}
+.pq-news{margin-top:8px;display:flex;flex-direction:column;gap:6px}
+.pn{display:grid;grid-template-columns:8px 1fr;gap:8px;font-size:13px;line-height:1.35;color:var(--text-primary)}
+.pn .pill{width:8px;height:8px;padding:0;border-radius:50%;margin-top:5px}
+.pq-ia{margin-top:8px;font-size:13.5px;line-height:1.4;background:var(--surface-2);border-radius:10px;padding:8px 10px}
+.raison.faible{color:var(--text-muted);font-style:italic}
+.perfs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:4px 0 10px}
+.perfs>div{background:var(--surface-1);border:1px solid var(--border);border-radius:10px;padding:7px 9px}
+.perfs .k{font-size:11.5px;color:var(--text-secondary)}.perfs .v{font-weight:650;font-variant-numeric:tabular-nums}
+.brief-actif .b-titre{font-size:20px}
+.brief-actif .b-ligne span{color:var(--sur-nuit);font-size:13.5px}
+#plus{margin:4px 0 8px}
 </style>
 </head>
 <body>
@@ -257,7 +283,11 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(
 <header class="top">
   <div class="top-row">
     <div><h1 id="titre">Aujourd'hui</h1><div class="maj" id="maj">Chargement…</div></div>
-    <button class="rond" id="rafr" aria-label="Rafraîchir les données"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
+    <div class="actions-tete">
+      <button class="rond" id="rafr" aria-label="Rafraîchir les données"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
+      <button class="rond" id="b-strat" aria-label="Stratégies"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></button>
+      <button class="rond" id="b-regl" aria-label="Réglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></button>
+    </div>
   </div>
 </header>
 <div class="hors" id="hors">Hors ligne : affichage des dernières données reçues</div>
@@ -271,10 +301,12 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(
 </section>
 <section class="vue" id="v-marches">
   <div class="indices" id="indices"></div>
-  <div class="seg" id="seg-mk"><button data-v="radar" class="on">Radar 5 jours</button><button data-v="actus">Actualités</button></div>
+  <div class="seg" id="seg-mk"><button data-v="hausses" class="on">Hausses</button><button data-v="baisses">Baisses</button><button data-v="actus">Actualités</button></div>
   <div class="filtres" id="filtres-mk"></div>
   <div id="liste-mk"></div>
 </section>
+<section class="vue" id="v-etf"></section>
+<section class="vue" id="v-crypto"></section>
 <section class="vue" id="v-positions">
   <div class="seg" id="seg-p"><button data-v="positions" class="on">Mes positions</button><button data-v="suivies">Suivies</button></div>
   <div id="liste-pos"></div>
@@ -285,9 +317,9 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(
 <nav class="tabbar" id="tabbar">
   <button data-t="signaux" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>Aujourd'hui<span class="bdg" id="bdg-opp" style="display:none"></span></button>
   <button data-t="marches"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-5 4 4 8-9"/><path d="M15 7h5v5"/></svg>Marchés<span class="bdg" id="bdg-actus" style="display:none"></span></button>
+  <button data-t="etf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg>ETF</button>
+  <button data-t="crypto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 7.5h4a2.25 2.25 0 0 1 0 4.5h-4zM9.5 12h4.5a2.25 2.25 0 0 1 0 4.5H9.5zM9.5 7.5v9M11 6v1.5M11 16.5V18M13 6v1.5M13 16.5V18"/></svg>Crypto</button>
   <button data-t="positions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/></svg>Positions<span class="bdg" id="bdg-pos" style="display:none"></span></button>
-  <button data-t="strategies"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Stratégies</button>
-  <button data-t="infos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Réglages</button>
 </nav>
 
 <div class="fiche" id="fiche" aria-hidden="true">
@@ -320,11 +352,12 @@ const VC = {forte:"Opportunité forte",opportunite:"Opportunité",surveiller:"À
 const VS = {forte:"good",opportunite:"good",surveiller:"warning",attendre:"warning",eviter:"critical",neutre:"neutral"};
 const GR = {opp:["forte","opportunite"],surv:["surveiller","attendre"],eviter:["eviter"]};
 const cons = c => c==null?"–":c<=1.6?"Achat fort":c<=2.4?"Achat":c<=3.2?"Conserver":c<=4?"Vente":"Vente forte";
-const etat = {tab:"signaux", v:"opp", m:"tous", mm:"tous", mk:"radar", p:"positions", actu:null, sel:null, tri:"score"};
+const etat = {tab:"signaux", v:"opp", m:"tous", mm:"tous", mk:"hausses", per:"perf_1m", etfm:"tous", nb:25, p:"positions", actu:null, sel:null, tri:"score"};
 const lire = (k,d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const ecrire = (k,v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 let favoris = lire("favoris", []);
 etat.tri = lire("tri", "score");
+etat.per = lire("per", "perf_1m");
 const TRIS = {score:"Score", var:"Variation du jour", potentiel:"Potentiel"};
 let stratsOff = lire("strats_off", []);
 let positions = lire("positions", []);
@@ -362,7 +395,7 @@ function tout(){
   const nOpp = n("opp"); $("#bdg-opp").style.display = nOpp ? "" : "none"; $("#bdg-opp").textContent = nOpp;
   const nouv = Object.values(D.fil||{}).flat().filter(a=>a.nouveau).length;
   $("#bdg-actus").style.display = nouv ? "" : "none"; $("#bdg-actus").textContent = nouv;
-  brief(); filtres(); signaux(); marches(); vuePositions(); strategies(); infos();
+  brief(); filtres(); signaux(); marches(); vueActifs("ETF"); vueActifs("Crypto"); vuePositions(); strategies(); infos();
   if (etat.sel) ouvrir(etat.sel, true);
 }
 function brief(){
@@ -391,7 +424,7 @@ function filtres(){
   $("#filtres").innerHTML = `<div class="chips-f">${chipsMarches(etat.m,"m")}
       <button id="f-saines" class="chip-f ${sainesSeules?"on":""}" aria-pressed="${sainesSeules}">Entreprises saines</button></div>
     <label class="tri">Trier par <select id="f-tri">${Object.entries(TRIS).map(([k,v])=>`<option value="${k}" ${etat.tri===k?"selected":""}>${v}</option>`).join("")}</select></label>`;
-  $("#filtres").querySelectorAll("[data-m]").forEach(b => b.onclick = () => { etat.m = b.dataset.m; filtres(); signaux(); });
+  $("#filtres").querySelectorAll("[data-m]").forEach(b => b.onclick = () => { etat.m = b.dataset.m; etat.nb = 25; filtres(); signaux(); });
   $("#f-saines").onclick = () => { sainesSeules = !sainesSeules; ecrire("saines", sainesSeules); filtres(); signaux(); };
   $("#f-tri").onchange = e => { etat.tri = e.target.value; ecrire("tri", etat.tri); signaux(); };
   $("#filtres").querySelectorAll(".chip-f.on").forEach(c => c.scrollIntoView({inline:"nearest", block:"nearest"}));
@@ -436,33 +469,41 @@ function signaux(){
   const vide = etat.v==="opp"
     ? `<div class="vide"><b>Aucune opportunité ${etat.m!=="tous"||sainesSeules?"avec ces filtres":"validée pour l'instant"}.</b><br>Seules les stratégies rentables sur 2011-2018 et sur 2019-2026 alimentent cette liste${valid.length?` : ${valid.map(esc).join(", ")}`:""}.${filtre}</div>`
     : `<div class="vide">Rien dans cette catégorie.${filtre}</div>`;
-  $("#liste").innerHTML = (L.length ? L.map(o=>carte(o)).join("") : vide) + off;
+  const plus = L.length > etat.nb ? `<button class="btn sec" id="plus">Afficher ${Math.min(25, L.length - etat.nb)} de plus (${L.length - etat.nb} restantes)</button>` : "";
+  $("#liste").innerHTML = (L.length ? L.slice(0, etat.nb).map(o=>carte(o)).join("") + plus : vide) + off;
   brancher($("#liste"));
+  const bp = $("#plus"); if (bp) bp.onclick = () => { etat.nb += 25; signaux(); };
   const r = $("#raz"); if (r) r.onclick = () => { etat.m = "tous"; sainesSeules = false; ecrire("saines", false); filtres(); signaux(); };
 }
 
 /* ------------------------------------------------------------------ marchés */
+function pourquoiMouvement(r){
+  const n = r.news || [];
+  if (r.explication_ia) return `<div class="pq-ia"><b>Pourquoi :</b> ${esc(r.explication_ia)}</div>`;
+  if (!n.length) return `<div class="raison faible">Aucune news trouvée pour expliquer ce mouvement.</div>`;
+  return `<div class="pq-news">${n.slice(0,2).map(a=>`<div class="pn"><span class="pill n-${a.grave?"grave":a.score>0.25?"positif":a.score<-0.25?"negatif":"neutre"}"></span><span>${esc(a.titre)} <span class="tk">${esc(a.source)}, ${ilYa(a.date)}</span></span></div>`).join("")}</div>`;
+}
 function carteRadar(r){
-  const sig = D.opportunites.find(o=>o.ticker===r.ticker), nws = (r.news||[])[0];
+  const sig = D.opportunites.find(o=>o.ticker===r.ticker);
   const gap = r.gap_max >= 0.05 && (r.vol_max||0) >= 3 ? `<span class="pill v-forte">Bond ${pct(r.gap_max,0)} sur volume ×${num(r.vol_max,0)}</span>` : "";
-  return `<button class="carte" data-id="${esc(sig ? sig.id : "t:"+r.ticker)}">
-    <div class="c1"><div class="nm">${esc(r.nom)}</div><div class="strat-l"><span class="tk">${r.ticker} · ${r.marche}</span>${sig?` ${esc(nomStrat(sig.strategie))}`:""}</div>
-      ${nws?`<div class="raison">${esc(nws.titre)}</div>`:""}
-      ${gap||sig?`<div class="lig">${gap}${sig?`<span class="pill v-${sig.verdict_code}">${VC[sig.verdict_code]}</span>`:""}</div>`:""}</div>
-    <div class="c2"><div class="px ${r.var_5j>=0?"pos":"neg"} gros">${pct(r.var_5j)}</div><div class="tk">en 5 jours</div>
-      <div class="${r.var_jour>=0?"pos":"neg"} var">${pct(r.var_jour)} auj.</div></div></button>`;
+  return `<button class="carte carte-radar" data-id="${esc(sig ? sig.id : "t:"+r.ticker)}">
+    <div class="c1"><div class="ligne-haut"><div><div class="nm">${esc(r.nom)}</div><div class="strat-l"><span class="tk">${r.ticker}, ${r.marche}</span>${sig?` ${esc(nomStrat(sig.strategie))}`:""}</div></div>
+      <div class="c2"><div class="px ${r.var_5j>=0?"pos":"neg"} gros">${pct(r.var_5j)}</div><div class="tk">5 jours · <span class="${r.var_jour>=0?"pos":"neg"}">${pct(r.var_jour)}</span> auj.</div></div></div>
+      ${pourquoiMouvement(r)}
+      ${gap||sig?`<div class="lig">${gap}${sig?`<span class="pill v-${sig.verdict_code}">${VC[sig.verdict_code]}</span>`:""}</div>`:""}</div></button>`;
 }
 function marches(){
   $("#indices").innerHTML = Object.values(D.marches||{}).map(c=>`<div class="ix"><div class="ix-n">${c.indice}</div><div class="ix-v ${c.var_jour>=0?"pos":"neg"}">${pct(c.var_jour)}</div><div class="tk">${c.regime==="haussier"?"Tendance haussière":c.regime==="baissier"?"Tendance baissière":"Tendance neutre"}</div></div>`).join("");
-  document.querySelectorAll("#seg-mk button").forEach(x=>x.classList.toggle("on", x.dataset.v===etat.mk));
+  const R = D.radar || {hausses:[], baisses:[]};
+  document.querySelectorAll("#seg-mk button").forEach(x=>{ x.classList.toggle("on", x.dataset.v===etat.mk);
+    if (x.dataset.v!=="actus") x.innerHTML = `${x.dataset.v==="hausses"?"Hausses":"Baisses"} <span class="cpt">${(R[x.dataset.v]||[]).length}</span>`; });
   $("#filtres-mk").innerHTML = `<div class="chips-f">${chipsMarches(etat.mm,"mm")}</div>`;
   $("#filtres-mk").querySelectorAll("[data-m]").forEach(b => b.onclick = () => { etat.mm = b.dataset.m; marches(); });
   const f = r => etat.mm==="tous" || r.marche===etat.mm;
-  if (etat.mk === "radar") {
-    const R = D.radar || {hausses:[], baisses:[]}, H = R.hausses.filter(f), B = R.baisses.filter(f);
-    $("#liste-mk").innerHTML = `<p class="p">Les plus forts mouvements des 5 dernières séances, avec l'article qui les explique. Un bond sur fort volume peut déclencher la stratégie « Gap sur résultats ».</p>
-      <h3 class="titre-l">Plus fortes hausses</h3>${H.map(carteRadar).join("") || `<p class="p">Aucune sur ce marché.</p>`}
-      <h3 class="titre-l">Plus fortes baisses</h3>${B.map(carteRadar).join("") || `<p class="p">Aucune sur ce marché.</p>`}`;
+  if (etat.mk !== "actus") {
+    const L = (R[etat.mk] || []).filter(f);
+    $("#liste-mk").innerHTML = `<p class="p">${etat.mk==="hausses"?"Plus fortes hausses":"Plus fortes baisses"} des 5 dernières séances, avec les articles qui expliquent le mouvement.</p>`
+      + (L.map(carteRadar).join("") || `<div class="vide">Aucune sur ce marché.</div>`);
     brancher($("#liste-mk"));
   } else {
     const F = D.fil || {}, cles = Object.keys(F).filter(k => etat.mm==="tous" || k===etat.mm);
@@ -470,6 +511,61 @@ function marches(){
       : `<div class="vide">Pas d'actualités pour ce marché.</div>`;
   }
 }
+
+/* ------------------------------------------------------------------ ETF et crypto */
+const PERIODES = {var_jour:"1 jour", perf_1s:"1 sem.", perf_1m:"1 mois", perf_3m:"3 mois", perf_1a:"1 an", perf_ytd:"Depuis janv."};
+const TEND = {"haussière":"good", "baissière":"critical", "neutre":"neutral"};
+function carteActif(a){
+  const v = a[etat.per], n = (a.news||[])[0], fort = Math.abs(a.var_jour) >= (a.type==="Crypto" ? 0.03 : 0.012);
+  const rsi = a.rsi14 < 30 ? `<span class="pill n-negatif">Survendu (RSI ${num(a.rsi14,0)})</span>` : a.rsi14 > 70 ? `<span class="pill n-positif">Suracheté (RSI ${num(a.rsi14,0)})</span>` : "";
+  return `<button class="carte" data-id="a:${esc(a.ticker)}">
+    <div class="c1"><div class="nm">${esc(a.nom)}</div><div class="strat-l"><span class="tk">${a.ticker}</span></div>
+      <div class="lig"><span class="pill" style="background:var(--${TEND[a.tendance]}-bg, var(--neutral-bg));color:var(--${TEND[a.tendance]})">Tendance ${a.tendance}</span>${rsi}</div>
+      ${fort && n ? `<div class="raison">${esc(n.titre)}</div>` : ""}</div>
+    <div class="c2"><div class="px ${v>=0?"pos":"neg"} gros">${pct(v)}</div><div class="tk">${PERIODES[etat.per]}</div><div class="var">${px(a.cours,a)}</div></div></button>`;
+}
+function vueActifs(type){
+  const el = $(type==="Crypto" ? "#v-crypto" : "#v-etf"), A0 = (D.actifs||{})[type] || [];
+  if (!A0.length) { el.innerHTML = `<div class="vide">Pas encore de données ${type==="Crypto"?"crypto":"ETF"}.<br>Elles apparaîtront au prochain passage du bot.</div>`; return; }
+  const marchesEtf = [...new Set(A0.map(a=>a.marche))];
+  const A = A0.filter(a => type==="Crypto" || etat.etfm==="tous" || a.marche===etat.etfm)
+              .slice().sort((x,y)=>(y[etat.per]??-9)-(x[etat.per]??-9));
+  const hausse = A0.filter(a=>a.var_jour>0).length, ref = type==="Crypto" ? A0.find(a=>a.ticker==="BTC-EUR") : A0.find(a=>a.ticker==="CW8.PA") || A0[0];
+  const resume = ref ? `<div class="brief brief-actif"><p class="b-titre">${esc(ref.nom)} ${pct(ref.var_jour)} aujourd'hui</p>
+      <p class="b-sous">${hausse} sur ${A0.length} en hausse sur la journée. ${type==="Crypto"?"Les cryptos cotent 7 jours sur 7 : mises à jour aussi le week-end.":"Cours de clôture ou en séance, avec 15 minutes de retard."}</p>
+      ${(ref.news||[]).slice(0,1).map(n=>`<button class="b-ligne" data-id="a:${esc(ref.ticker)}"><span>${esc(n.titre)}</span></button>`).join("")}</div>` : "";
+  el.innerHTML = resume
+    + `<div class="filtres"><div class="chips-f">${Object.entries(PERIODES).map(([k,v])=>`<button class="chip-f ${etat.per===k?"on":""}" data-per="${k}">${v}</button>`).join("")}</div></div>`
+    + (type==="ETF" ? `<div class="filtres"><div class="chips-f">${["tous",...marchesEtf].map(m=>`<button class="chip-f ${etat.etfm===m?"on":""}" data-em="${m}">${m==="tous"?"Tous les ETF":m==="ETF Paris"?"Cotés à Paris (€)":"Américains ($)"}</button>`).join("")}</div></div>` : "")
+    + A.map(carteActif).join("")
+    + `<p class="p note">${type==="Crypto"?"Suivi uniquement : les stratégies du bot ne sont pas testées sur les cryptos, très volatiles.":"Suivi uniquement : les stratégies du bot ne sont pas appliquées aux ETF."}</p>`;
+  el.querySelectorAll("[data-per]").forEach(b => b.onclick = () => { etat.per = b.dataset.per; ecrire("per", etat.per); vueActifs("ETF"); vueActifs("Crypto"); });
+  el.querySelectorAll("[data-em]").forEach(b => b.onclick = () => { etat.etfm = b.dataset.em; vueActifs("ETF"); });
+  el.querySelectorAll("[data-id]").forEach(b => b.onclick = () => ouvrir(b.dataset.id));
+  el.querySelectorAll(".chip-f.on").forEach(c => c.scrollIntoView({inline:"nearest", block:"nearest"}));
+}
+function trouverActif(t){ return [...(D.actifs?.ETF||[]), ...(D.actifs?.Crypto||[])].find(a=>a.ticker===t); }
+function ficheActif(a, silencieux){
+  etat.sel = "a:"+a.ticker;
+  if (!silencieux && location.hash !== "#"+encodeURIComponent(etat.sel)) history.pushState(null, "", "#"+encodeURIComponent(etat.sel));
+  const o = {id:etat.sel, ticker:a.ticker, nom:a.nom, marche:a.marche, cours:a.cours, var_jour:a.var_jour, statut:"aucun"};
+  etoile();
+  $("#fc").innerHTML = `<h2>${esc(a.nom)}</h2><div class="meta">${a.ticker}, ${a.type==="Crypto"?"crypto en euros":a.marche}. Données du ${new Date(a.date).toLocaleDateString("fr-FR")}</div>
+    <div class="verdict" style="background:var(--${TEND[a.tendance]}-bg, var(--neutral-bg));color:var(--${TEND[a.tendance]})"><span>Tendance ${a.tendance}</span><span class="tk">RSI ${num(a.rsi14,0)}</span></div>
+    ${a.note?`<ul class="al"><li>${esc(a.note)}</li></ul>`:""}
+    <div class="grille"><div><div class="k">Cours</div><div class="v">${px(a.cours,a)}</div><div class="s ${a.var_jour>=0?"pos":"neg"}">${pct(a.var_jour)} aujourd'hui</div></div>
+      <div><div class="k">Sous son plus haut d'un an</div><div class="v">${pct(a.ecart_plus_haut)}</div><div class="s">volatilité ${pct(a.volatilite,0).replace("+","")} par an</div></div></div>
+    <div class="perfs">${Object.entries(PERIODES).map(([k,v])=>`<div><div class="k">${v}</div><div class="v ${(a[k]||0)>=0?"pos":"neg"}">${pct(a[k])}</div></div>`).join("")}</div>
+    <div class="bloc"><h3>Graphique</h3>${controlesGraphe()}
+      <div class="legend"><span><i style="background:var(--series-1)"></i>Cours</span><span><i style="background:var(--series-2)"></i>MM 20</span><span><i style="border-top:2px dashed var(--text-muted)"></i>MM 50</span><span><i style="background:var(--series-3)"></i>MM 200</span></div>
+      <div class="chart" id="ch"><p class="p">Chargement…</p></div><div class="tk" id="g-perf" style="margin-top:4px"></div></div>
+    ${(a.news||[]).length?`<div class="bloc"><h3>Ce qui fait bouger ${a.type==="Crypto"?"le cours":"ce marché"}</h3><ul class="nl">${listeNews(a.news)}</ul></div>`:""}`;
+  barreAction(o); brancherControles(o);
+  $("#fiche").classList.add("on"); $("#fiche").setAttribute("aria-hidden","false");
+  if (!silencieux) $("#fiche").scrollTop = 0;
+  requestAnimationFrame(() => graphe(o));
+}
+
 /* ------------------------------------------------------------------ positions */
 function cours(t){ const p = D?.prix?.[t]; return p ? {nom:p[0], marche:p[1], close:p[2], var:p[3], haut:p[4], bas:p[5], date:p[6], sma5:p[7]} : null; }
 function etatPosition(p){
@@ -656,7 +752,8 @@ function infos(){
 /* ------------------------------------------------------------------ fiche */
 function trouver(id){ return D?.opportunites.find(x=>x.id===id) || D?.opportunites.find(x=>x.ticker===id); }
 function ouvrir(id, silencieux){
-  if (id && id.startsWith("t:")) return ficheSimple(id.slice(2), silencieux);
+  if (id && id.startsWith("a:")) { const a = trouverActif(id.slice(2)); return a ? ficheActif(a, silencieux) : ficheSimple(id.slice(2), silencieux); }
+  if (id && id.startsWith("t:")) { const a = trouverActif(id.slice(2)); return a ? ficheActif(a, silencieux) : ficheSimple(id.slice(2), silencieux); }
   const o = trouver(id);
   if (!o) { if (cours(id)) ficheSimple(id, silencieux); return; }
   etat.sel = o.id;
@@ -745,7 +842,7 @@ function barreAction(o){
 }
 function fermer(){ etat.sel = null; $("#fiche").classList.remove("on"); $("#fiche").setAttribute("aria-hidden","true"); }
 function etoile(){
-  const t = trouver(etat.sel)?.ticker || (etat.sel||"").replace(/^t:/,""), on = favoris.includes(t);
+  const t = trouver(etat.sel)?.ticker || (etat.sel||"").replace(/^[ta]:/,""), on = favoris.includes(t);
   $("#etoile").innerHTML = `<svg viewBox="0 0 24 24" fill="${on?"var(--warning)":"none"}" stroke="${on?"var(--warning)":"var(--accent)"}" stroke-width="2" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg>`;
 }
 
@@ -849,25 +946,30 @@ async function dessiner(o){
 function graphe(o){ dessiner(o); }
 
 /* ------------------------------------------------------------------ navigation */
-const TITRES = {signaux:"Aujourd'hui", marches:"Marchés", positions:"Portefeuille", strategies:"Stratégies", infos:"Réglages"};
+const TITRES = {signaux:"Aujourd'hui", marches:"Marchés", etf:"ETF", crypto:"Crypto", positions:"Portefeuille", strategies:"Stratégies", infos:"Réglages"};
+const defilement = {};
 function allerA(tab){
+  defilement[etat.tab] = window.scrollY;
   etat.tab = tab;
   document.querySelectorAll("#tabbar button").forEach(x => x.classList.toggle("on", x.dataset.t===tab));
   document.querySelectorAll(".vue").forEach(v => v.classList.toggle("on", v.id==="v-"+tab));
   $("#titre").textContent = TITRES[tab];
-  window.scrollTo(0,0);
+  document.querySelectorAll(".actions-tete .rond").forEach(x => x.classList.toggle("on", (x.id==="b-strat"&&tab==="strategies")||(x.id==="b-regl"&&tab==="infos")));
+  window.scrollTo(0, defilement[tab] || 0);
 }
 document.querySelectorAll("#tabbar button").forEach(b => b.onclick = () => allerA(b.dataset.t));
 $("#seg-mk").onclick = e => { const b=e.target.closest("button"); if(!b) return; etat.mk=b.dataset.v; marches(); };
-$("#seg-v").onclick = e => { const b=e.target.closest("button"); if(!b) return; etat.v=b.dataset.v; document.querySelectorAll("#seg-v button").forEach(x=>x.classList.toggle("on",x===b)); signaux(); };
+$("#seg-v").onclick = e => { const b=e.target.closest("button"); if(!b) return; etat.v=b.dataset.v; etat.nb=25; document.querySelectorAll("#seg-v button").forEach(x=>x.classList.toggle("on",x===b)); signaux(); };
 $("#seg-p").onclick = e => { const b=e.target.closest("button"); if(!b) return; etat.p=b.dataset.v; document.querySelectorAll("#seg-p button").forEach(x=>x.classList.toggle("on",x===b)); vuePositions(); };
 $("#retour").onclick = () => { if (location.hash) history.back(); else fermer(); };
 $("#etoile").onclick = () => {
-  const t = trouver(etat.sel)?.ticker || (etat.sel||"").replace(/^t:/,""); if (!t) return;
+  const t = trouver(etat.sel)?.ticker || (etat.sel||"").replace(/^[ta]:/,""); if (!t) return;
   favoris = favoris.includes(t) ? favoris.filter(x=>x!==t) : [...favoris, t];
   ecrire("favoris", favoris); etoile(); vuePositions(); signaux();
 };
 $("#rafr").onclick = () => charger();
+$("#b-strat").onclick = () => allerA(etat.tab === "strategies" ? "signaux" : "strategies");
+$("#b-regl").onclick = () => allerA(etat.tab === "infos" ? "signaux" : "infos");
 window.addEventListener("popstate", () => { const t = decodeURIComponent(location.hash.slice(1)); if (t) ouvrir(t, true); else fermer(); });
 let x0 = null;
 $("#fiche").addEventListener("touchstart", e => { x0 = e.touches[0].clientX < 30 ? e.touches[0].clientX : null; }, {passive:true});

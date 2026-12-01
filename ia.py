@@ -58,7 +58,7 @@ def _appel(prompt: str) -> dict | None:
     return json.loads(m.group(0)) if m else None
 
 
-def analyser(fiches: list[dict], articles_par_ticker: dict[str, list[dict]]) -> dict[str, dict]:
+def analyser(fiches: list[dict], articles_par_ticker: dict[str, list[dict]], maxi: int | None = None) -> dict[str, dict]:
     """Renvoie {ticker: analyse} (analyses en cache comprises)."""
     if not actif():
         return {}
@@ -68,7 +68,7 @@ def analyser(fiches: list[dict], articles_par_ticker: dict[str, list[dict]]) -> 
     except Exception:  # noqa: BLE001
         memo = {}
     prioritaires, vus = [], set()
-    ordre = {"confirme": 0, "formation": 1, "aucun": 2}
+    ordre = {"confirme": 0, "radar": 1, "formation": 2, "aucun": 3}
     for fi in sorted(fiches, key=lambda x: (ordre.get(x["statut"], 9), not x.get("suivi"))):
         if fi["ticker"] in vus or not articles_par_ticker.get(fi["ticker"]):
             continue
@@ -85,13 +85,17 @@ def analyser(fiches: list[dict], articles_par_ticker: dict[str, list[dict]]) -> 
         if memo.get(tk, {}).get("empreinte") == emp:
             out[tk] = memo[tk]["analyse"]
             continue
-        if appels >= MAX_PAR_PASSAGE:
+        if appels >= (maxi or MAX_PAR_PASSAGE):
             if tk in memo:
                 out[tk] = memo[tk]["analyse"]
             continue
         titres = "\n".join(f"- [{a['source']}, {(a['date'] or '')[:10]}] {a['titre']}" for a in arts)
-        contexte = (f"cours {fi['var_jour'] * 100:+.1f} % aujourd'hui, RSI 14 = {fi['rsi14']:.0f}, "
-                    f"signal technique : {fi.get('strategie', '')} ({fi['statut']})")
+        if fi["statut"] == "radar":
+            contexte = (f"le cours a varié de {fi.get('var_5j', 0) * 100:+.1f} % en 5 séances "
+                        f"({fi['var_jour'] * 100:+.1f} % aujourd'hui) : explique surtout pourquoi")
+        else:
+            contexte = (f"cours {fi['var_jour'] * 100:+.1f} % aujourd'hui, RSI 14 = {fi.get('rsi14') or 0:.0f}, "
+                        f"signal technique : {fi.get('strategie', '')} ({fi['statut']})")
         try:
             res = _appel(CONSIGNE.format(nom=fi["nom"], ticker=tk, marche=fi["marche"], contexte=contexte, titres=titres))
             appels += 1

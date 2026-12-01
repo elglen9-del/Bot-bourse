@@ -74,8 +74,43 @@ JAPON = {  # grandes valeurs de la Bourse de Tokyo
     "8002.T": "Marubeni", "8053.T": "Sumitomo Corp", "6723.T": "Renesas", "7182.T": "Japan Post Bank",
 }
 
+# ----- ETF et cryptos (onglet dédié de l'app ; non analysés par les stratégies actions)
+# q : requête pour les news, lg : langue
+ETF = {
+    "CW8.PA": {"nom": "Amundi MSCI World", "marche": "ETF Paris", "q": "MSCI World bourse", "lg": "fr"},
+    "EWLD.PA": {"nom": "Amundi PEA MSCI World", "marche": "ETF Paris", "q": "MSCI World bourse", "lg": "fr"},
+    "WPEA.PA": {"nom": "iShares MSCI World PEA", "marche": "ETF Paris", "q": "MSCI World bourse", "lg": "fr"},
+    "ESE.PA": {"nom": "BNP Paribas Easy S&P 500", "marche": "ETF Paris", "q": "S&P 500 Wall Street", "lg": "fr"},
+    "PSP5.PA": {"nom": "Amundi PEA S&P 500", "marche": "ETF Paris", "q": "S&P 500 Wall Street", "lg": "fr"},
+    "PUST.PA": {"nom": "Amundi PEA Nasdaq-100", "marche": "ETF Paris", "q": "Nasdaq bourse", "lg": "fr"},
+    "PAEEM.PA": {"nom": "Amundi PEA Marchés émergents", "marche": "ETF Paris", "q": "marchés émergents bourse", "lg": "fr"},
+    "CAC.PA": {"nom": "Amundi CAC 40", "marche": "ETF Paris", "q": "CAC 40", "lg": "fr"},
+    "MEUD.PA": {"nom": "Amundi Stoxx Europe 600", "marche": "ETF Paris", "q": "Stoxx 600 bourses européennes", "lg": "fr"},
+    "SPY": {"nom": "SPDR S&P 500", "marche": "ETF US", "q": "S&P 500 stocks", "lg": "en"},
+    "QQQ": {"nom": "Invesco Nasdaq-100", "marche": "ETF US", "q": "Nasdaq stocks", "lg": "en"},
+    "IWM": {"nom": "iShares Russell 2000", "marche": "ETF US", "q": "small caps Russell 2000", "lg": "en"},
+    "VWO": {"nom": "Vanguard Marchés émergents", "marche": "ETF US", "q": "emerging markets stocks", "lg": "en"},
+    "GLD": {"nom": "SPDR Gold (or)", "marche": "ETF US", "q": "cours de l'or", "lg": "fr"},
+    "TLT": {"nom": "iShares obligations US 20 ans+", "marche": "ETF US", "q": "Treasury yields bonds", "lg": "en"},
+    "SMH": {"nom": "VanEck Semi-conducteurs", "marche": "ETF US", "q": "semiconductor stocks", "lg": "en"},
+    "XLE": {"nom": "Énergie US (XLE)", "marche": "ETF US", "q": "oil stocks energy sector", "lg": "en"},
+}
+CRYPTO = {
+    "BTC-EUR": {"nom": "Bitcoin", "marche": "Crypto", "q": "Bitcoin", "lg": "fr"},
+    "ETH-EUR": {"nom": "Ethereum", "marche": "Crypto", "q": "Ethereum", "lg": "fr"},
+    "SOL-EUR": {"nom": "Solana", "marche": "Crypto", "q": "Solana crypto", "lg": "fr"},
+    "XRP-EUR": {"nom": "XRP", "marche": "Crypto", "q": "XRP Ripple", "lg": "fr"},
+    "BNB-EUR": {"nom": "BNB", "marche": "Crypto", "q": "BNB Binance coin", "lg": "en"},
+    "ADA-EUR": {"nom": "Cardano", "marche": "Crypto", "q": "Cardano ADA crypto", "lg": "en"},
+    "DOGE-EUR": {"nom": "Dogecoin", "marche": "Crypto", "q": "Dogecoin", "lg": "fr"},
+    "AVAX-EUR": {"nom": "Avalanche", "marche": "Crypto", "q": "Avalanche AVAX crypto", "lg": "en"},
+    "LINK-EUR": {"nom": "Chainlink", "marche": "Crypto", "q": "Chainlink crypto", "lg": "en"},
+    "DOT-EUR": {"nom": "Polkadot", "marche": "Crypto", "q": "Polkadot crypto", "lg": "en"},
+}
+
 MARCHES = {"paris": "Paris", "us": "US", "allemagne": "Allemagne", "europe": "Europe", "japon": "Japon"}
-DEVISES = {"Paris": "€", "Allemagne": "€", "Europe": "€", "US": "$", "Japon": "¥"}
+DEVISES = {"Paris": "€", "Allemagne": "€", "Europe": "€", "US": "$", "Japon": "¥",
+           "ETF Paris": "€", "ETF US": "$", "Crypto": "€"}
 
 # Secours si la liste S&P 500 ne peut pas être téléchargée
 US_SECOURS = {

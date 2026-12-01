@@ -34,7 +34,7 @@ import news as nw
 import score
 import journal as jr
 from strategie import STRATEGIES, analyser_action, classement, rentabilite, stats_globales
-from univers import DEVISES, MARCHES, construire_univers
+from univers import CRYPTO, DEVISES, ETF, MARCHES, construire_univers
 
 ICI = Path(__file__).resolve().parent
 
@@ -241,9 +241,47 @@ def ecrire_site(payload: dict, dossier: Path):
     for n in FICHIERS_APP:
         if (source / n).exists():
             shutil.copy2(source / n, dossier / n)
-    txt = json.dumps(nettoyer(payload), ensure_ascii=False, allow_nan=False, default=str)
+    # version téléphone plus légère : les graphiques sont chargés à la demande (dossier hist/)
+    leger = {**payload, "opportunites": [{k: v for k, v in o.items() if k != "graph"} for o in payload["opportunites"]]}
+    txt = json.dumps(nettoyer(leger), ensure_ascii=False, allow_nan=False, default=str, separators=(",", ":"))
     (dossier / "data.json").write_text(txt, encoding="utf-8")
     ecrire_dashboard(payload, dossier / "ordinateur.html")
+
+
+def mesures_actif(tk: str, info: dict, df: pd.DataFrame) -> dict | None:
+    """Performances, tendance et indicateurs d'un ETF ou d'une crypto."""
+    from indicateurs import rsi
+    d = df.dropna(subset=["Close"])
+    if len(d) < 60:
+        return None
+    c = d["Close"]
+    der, date_der = float(c.iloc[-1]), d.index[-1]
+    perf = lambda jours: float(der / c.asof(date_der - pd.Timedelta(days=jours)) - 1) if len(c[c.index <= date_der - pd.Timedelta(days=jours)]) else None
+    debut_annee = c[c.index < pd.Timestamp(date_der.year, 1, 1)]
+    sma50, sma200 = c.rolling(50).mean().iloc[-1], c.rolling(200).mean().iloc[-1]
+    crypto = info["marche"] == "Crypto"
+    vol = float(c.pct_change().iloc[-30:].std() * np.sqrt(365 if crypto else 252))
+    r14 = float(rsi(c, 14).iloc[-1])
+    if sma200 == sma200 and der > sma200 and sma50 > sma200:
+        tendance = "haussière"
+    elif sma200 == sma200 and der < sma200 and sma50 < sma200:
+        tendance = "baissière"
+    else:
+        tendance = "neutre"
+    return {
+        "ticker": tk, "nom": info["nom"], "marche": info["marche"], "type": "Crypto" if crypto else "ETF",
+        "q": info.get("q"), "lg": info.get("lg", "fr"),
+        "cours": round(der, 6 if der < 1 else 4), "date": str(date_der.date()),
+        "var_jour": float(der / c.iloc[-2] - 1), "perf_1s": perf(7), "perf_1m": perf(30), "perf_3m": perf(91),
+        "perf_1a": perf(365), "perf_ytd": float(der / debut_annee.iloc[-1] - 1) if len(debut_annee) else None,
+        "rsi14": round(r14, 1), "tendance": tendance, "volatilite": vol,
+        "ecart_plus_haut": float(der / c.iloc[-365:].max() - 1),
+        "haut": round(float(d["High"].iloc[-1]), 6), "bas": round(float(d["Low"].iloc[-1]), 6),
+        "sma5": round(float(c.iloc[-5:].mean()), 6),
+        "note": ("ETF américain, affiché pour le suivi : un particulier européen ne peut généralement pas "
+                 "l'acheter (pas de document d'information clé). Des équivalents européens existent."
+                 if info["marche"] == "ETF US" else None),
+    }
 
 
 # --------------------------------------------------------------------------- étape 1 : technique
@@ -274,7 +312,8 @@ def preparer(args) -> dict:
     print(f"    {len(univers)} actions dont {len(suivi)} suivies")
 
     print("2/3 Cours…")
-    tickers = list(univers) + indices
+    actifs_def = {**ETF, **CRYPTO}
+    tickers = list(univers) + indices + [t for t in actifs_def if t not in univers]
     if args.demo:
         donnees = donnees_demo(tickers)
     else:
@@ -291,8 +330,18 @@ def preparer(args) -> dict:
         if idx in donnees:
             ix = donnees[idx]["Close"].dropna()
             regimes[m] = ix > ix.rolling(200).mean()
+    actifs = {"ETF": [], "Crypto": []}
     for tk, df in donnees.items():
         if tk in indices:
+            continue
+        if tk in actifs_def and tk not in univers:
+            try:
+                a = mesures_actif(tk, actifs_def[tk], df)
+                if a:
+                    actifs["Crypto" if a["marche"] == "Crypto" else "ETF"].append(a)
+                    prix[tk] = [a["nom"], a["marche"], a["cours"], a["var_jour"], a["haut"], a["bas"], a["date"], a["sma5"]]
+            except Exception as e:  # noqa: BLE001
+                print(f"  ! {tk} ignoré : {e}")
             continue
         info = univers.get(tk, {"nom": tk, "marche": "?"})
         try:
@@ -347,8 +396,8 @@ def preparer(args) -> dict:
     return {
         "candidats": candidats, "ctx": ctx_marches, "global": stats_globales(trades),
         "strategies": classement(trades, charger_validation()), "prix": prix,
-        "radar": {"hausses": hausses, "baisses": baisses}, "journal": journal, "donnees": donnees,
-        "nb_analysees": len(donnees) - len(indices), "scan_le": datetime.now(),
+        "radar": {"hausses": hausses, "baisses": baisses}, "actifs": actifs, "journal": journal, "donnees": donnees,
+        "nb_analysees": len(donnees) - len(indices) - sum(len(v) for v in actifs.values()), "scan_le": datetime.now(),
     }
 
 
@@ -400,11 +449,46 @@ def publier(etat: dict, args) -> Path:
     enrichis = [(f, *par_ticker[f["ticker"]]) for f in candidats]
     with ThreadPoolExecutor(1 if args.demo else 8) as ex:
         news_radar = dict(ex.map(news_seules, radar_tk))
+    # ---- news des ETF et cryptos (une requête par thème, partagée entre actifs du même thème)
+    actifs = copy.deepcopy(etat.get("actifs", {"ETF": [], "Crypto": []}))
+    themes = {}
+    for a in actifs["ETF"] + actifs["Crypto"]:
+        if a.get("q"):
+            themes.setdefault((a["q"], a["lg"]), []).append(a)
+
+    def news_theme(cle):
+        q, lg = cle
+        if args.sans_news:
+            return cle, []
+        if args.demo:
+            return cle, news_demo("", q, rng)
+        try:
+            return cle, nw.google_news(q, lg, jours=4, maxi=12)
+        except Exception:  # noqa: BLE001
+            return cle, []
+    with ThreadPoolExecutor(1 if args.demo else 8) as ex:
+        news_themes = dict(ex.map(news_theme, list(themes)))
+    for cle, liste in themes.items():
+        arts = news_themes.get(cle, [])
+        nw.synthese(arts)
+        for a in liste:
+            a["news"] = [dict(x) for x in (nw.explications(arts, 3) or arts[:2])]
+
+    analyses_radar = {}
+    if ia.actif() and not args.demo:
+        tous = {r["ticker"]: par_ticker.get(r["ticker"], (None, []))[1] or news_radar.get(r["ticker"], [])
+                for r in radar["hausses"][:8] + radar["baisses"][:6]}
+        for a_list in tous.values():
+            nw.synthese(a_list)   # calcule l'âge des articles
+        pseudo = [{**r, "statut": "radar"} for r in radar["hausses"][:8] + radar["baisses"][:6]]
+        analyses_radar = ia.analyser(pseudo, tous, maxi=10)
     for r in radar["hausses"] + radar["baisses"]:
+        if analyses_radar.get(r["ticker"], {}).get("explication"):
+            r["explication_ia"] = analyses_radar[r["ticker"]]["explication"]
         arts = par_ticker.get(r["ticker"], (None, []))[1] or news_radar.get(r["ticker"], [])
         if arts:
             s_r = nw.synthese(arts)
-            r["news"] = [dict(a) for a in arts[:3]]
+            r["news"] = [dict(a) for a in nw.explications(arts, 3)] or [dict(a) for a in arts[:2]]
             r["etiquette"] = s_r["etiquette"]
     if not args.sans_news:
         if args.demo:
@@ -432,7 +516,10 @@ def publier(etat: dict, args) -> Path:
                         synth["titre_grave"] = a_ia.get("explication") or a_ia.get("resume") or synth.get("titre_grave")
                     synth["etiquette"] = ("grave" if a_ia["grave"] else "positif" if a_ia["sentiment"] > 0.25
                                           else "negatif" if a_ia["sentiment"] < -0.25 else "neutre")
-            f["fondamentaux"], f["news"], f["news_synthese"] = fond, [dict(a) for a in arts[:12]], synth
+            f["fondamentaux"], f["news"], f["news_synthese"] = fond, [dict(a) for a in arts[:6]], synth
+            ex = nw.explications(arts, 1)
+            ia_ex = (synth or {}).get("ia", {}).get("explication") if synth else None
+            f["explication"] = ia_ex or (f"{ex[0]['titre']} ({ex[0]['source']})" if ex else None)
             edge = rentabilite(etat["strategies"], f["strategie"], f["marche"])
             score.calculer(f, etat["ctx"].get(f["marche"]), f.pop("_rs", None), fond, synth, edge)
             resultats.append(f)
@@ -461,7 +548,7 @@ def publier(etat: dict, args) -> Path:
     payload = {
         "opportunites": resultats, "global": etat["global"], "marches": etat["ctx"], "fil": fil,
         "poids": score.POIDS, "sources": sources, "strategies": strategies, "prix": etat["prix"],
-        "devises": DEVISES, "radar": radar,
+        "devises": DEVISES, "radar": radar, "actifs": actifs,
         "journal": [e for e in journal if e["statut"] in ("en_attente", "en_cours")][-60:]
                    + [e for e in journal if e["statut"] not in ("en_attente", "en_cours")][-40:],
         "meta": {

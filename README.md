@@ -84,10 +84,19 @@ comparaison avec l'achat de tout le marché. Il teste aussi le momentum mensuel 
 entre indices. Les résultats sont écrits dans `recherche_resultats.json`, que le bot utilise pour
 recommander (ou écarter) chaque stratégie par marché.
 
+## ETF et cryptos
+
+Deux onglets séparés dans l'app : une sélection d'ETF (cotés à Paris en euros, dont des ETF
+éligibles au PEA, et des ETF américains en suivi seulement) et 10 cryptos cotées en euros
+(Bitcoin, Ethereum, Solana…). Performances sur 1 jour à 1 an, tendance, RSI, volatilité,
+graphique et news. Listes modifiables dans `univers.py` (`ETF`, `CRYPTO`). Les cryptos sont
+mises à jour aussi le week-end (toutes les 3 h). Les stratégies du bot ne s'y appliquent pas.
+
 ## Radar de la semaine
 
-Onglet Signaux → Radar : les plus fortes hausses et baisses des 5 dernières séances sur toutes
-les actions suivies, avec la news qui les explique et le repérage des « gaps » sur fort volume.
+Onglet Marchés → Hausses / Baisses : les plus forts mouvements des 5 dernières séances, avec pour
+chaque action les articles qui expliquent le mieux le mouvement (ou l'explication de l'IA si la clé
+est configurée), et le repérage des « gaps » sur fort volume.
 
 ## Santé financière (note A à E)
 

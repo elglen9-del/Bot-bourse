@@ -6,7 +6,7 @@
    (secret GitHub NTFY_TOPIC si le bot tourne en ligne).
 
 Événements notifiés (une seule fois chacun) :
-  - nouvelle « Opportunité forte » ;
+  - toute nouvelle opportunité d'une stratégie validée sur son marché (dont les « fortes ») ;
   - mauvaise nouvelle grave sur une action candidate ou suivie ;
   - signal (confirmé ou en formation) sur une action de ta liste suivi.txt.
 """
@@ -73,12 +73,23 @@ def evenements(resultats: list[dict], cle_titre) -> list[dict]:
                 "titre": f"Opportunité forte · {nom} ({r['score']}/100) · {strat}",
                 "message": f"Cours {_px(r['cours'], m)} · stop {_px(r['stop'], m)} · objectif {_px(r['objectif'], m)}",
             })
-        if r.get("suivi") and r["statut"] in ("confirme", "formation") and r["verdict_code"] != "forte":
+        if r["verdict_code"] == "opportunite":   # toute opportunité d'une stratégie validée sur son marché
+            ev.append({
+                "cle": f"opp:{r['id']}:{r['date']}", "ticker": r["id"], "priorite": 4, "tags": ["chart_with_upwards_trend"],
+                "titre": f"Opportunité · {nom} ({r['score']}/100) · {strat}",
+                "message": f"Cours {_px(r['cours'], m)} ({r['var_jour'] * 100:+.1f} %) · stop {_px(r['stop'], m)}",
+            })
+        if r.get("suivi") and r["statut"] in ("confirme", "formation") and r["verdict_code"] not in ("forte", "opportunite"):
             ev.append({
                 "cle": f"suivi:{r['id']}:{r['statut']}:{r['date']}", "ticker": r["id"], "priorite": 3, "tags": ["star"],
                 "titre": f"{nom} · {r['verdict']} · {strat}",
                 "message": f"Action suivie · score {r['score']}/100 · cours {_px(r['cours'], m)}",
             })
+    for e in ev:
+        r = next((x for x in resultats if x["id"] == e["ticker"]), None)
+        expl = (r or {}).get("explication")
+        if expl and not e["cle"].startswith("grave:"):
+            e["message"] += f"\nPourquoi : {expl}"
     return ev
 
 
