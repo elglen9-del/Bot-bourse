@@ -331,6 +331,47 @@ h1{font-size:28px}
 .rech-l mark{background:none;color:var(--accent);font-weight:700}
 .rech-vide{padding:32px 8px;text-align:center;color:var(--text-secondary);font-size:14.5px;line-height:1.5}
 @media (max-width:360px){.seg.seg-vue{width:132px}.champ-rech{font-size:13.5px}}
+/* ================================================================ ordinateur (grand écran) */
+@media (min-width:900px){
+  body{padding-bottom:0;padding-left:232px}
+  .tabbar{top:0;bottom:0;left:0;right:auto;width:232px;flex-direction:column;justify-content:flex-start;gap:2px;padding:22px 12px;border-top:0;border-right:1px solid var(--border)}
+  .tabbar::before{content:"Bot Bourse";font:700 19px/1 var(--rond);color:var(--text-primary);padding:4px 12px 20px}
+  .tabbar button{flex:none;flex-direction:row;gap:12px;justify-content:flex-start;font-size:15px;font-weight:500;padding:10px 12px;border-radius:10px;color:var(--text-secondary)}
+  .tabbar button:hover{background:var(--surface-2)}
+  .tabbar button.on{background:var(--surface-2);color:var(--accent);font-weight:600}
+  .tabbar svg{width:21px;height:21px}
+  .tabbar .bdg{position:static;margin-left:auto}
+  .top{padding:18px 32px 14px}
+  .top h1{font-size:30px}
+  .outils{max-width:760px}
+  .champ-rech{cursor:text}
+  .champ-rech::after{content:"/";margin-left:auto;padding:1px 7px;border:1px solid var(--border);border-radius:6px;font-size:12px}
+  .vue{padding:20px 32px 40px;max-width:1360px}
+  .indices{margin:2px 0 14px;padding:0;flex-wrap:wrap}
+  .brief{max-width:none}
+  #liste,#liste-mk{display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:12px;align-items:start}
+  #liste>*,#liste-mk>*{grid-column:1/-1}
+  #liste>.carte,#liste-mk>.carte{grid-column:auto;margin:0}
+  .grille-actifs{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:10px}
+  .grille-actifs .carte{margin:0}
+  .carte{cursor:pointer;transition:border-color .12s}
+  .carte:hover{border-color:var(--text-muted)}
+  .chaleur{grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:6px}
+  .tuile{cursor:pointer;min-height:58px}
+  .tuile:hover{outline:2px solid var(--text-primary);outline-offset:-2px}
+  .fiche{left:auto;width:min(680px,calc(100vw - 232px));border-left:1px solid var(--border);box-shadow:-12px 0 40px rgba(0,0,0,.16)}
+  .feuille{left:50%;right:auto;width:560px;margin-left:-280px;bottom:24px;border-radius:18px}
+  .feuille:not(.on){transform:translateY(calc(100% + 40px))}
+  .recherche{inset:64px auto auto 50%;width:680px;height:min(720px,calc(100vh - 128px));margin-left:-340px;border-radius:18px;border:1px solid var(--border);box-shadow:0 24px 70px rgba(0,0,0,.28);overflow:hidden}
+  .rech-tete{padding:14px 18px 8px}
+  .rech-types{padding:2px 18px 8px}
+  .rech-res{padding:0 18px 18px}
+  .rech-l{cursor:pointer;border-radius:8px;padding:11px 8px;margin:0 -8px;width:calc(100% + 16px)}
+  .rech-l:hover,.rech-l.sel{background:var(--surface-2)}
+  .ptr{display:none}
+  .fond-rech{position:fixed;inset:0;z-index:14;background:rgba(0,0,0,.32)}
+}
+@media (min-width:1500px){ #liste,#liste-mk{grid-template-columns:repeat(3,1fr)} }
 </style>
 </head>
 <body>
@@ -391,6 +432,7 @@ h1{font-size:28px}
   <div class="barre-action" id="barre-action"></div>
 </div>
 
+<div class="fond-rech" id="fond-rech" style="display:none"></div>
 <div class="recherche" id="recherche" aria-hidden="true">
   <div class="rech-tete">
     <label class="rech-input"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
@@ -663,7 +705,7 @@ function vueActifs(type){
     ${type==="Crypto"?`<div class="filtres">${chips("sig", [["tous","Tous les signaux"],["investi","Investi"],["liquidites","En liquidités"]], f.sig)}</div>`:""}
     <div class="entete"><h3>${A.length} ${type==="Crypto"?"crypto"+(A.length>1?"s":""):"ETF"} <span class="tk">· ${PERIODES[etat.per]}</span></h3>
       <label class="tri tri-ligne">Trier par <select data-tri>${Object.entries(TRIS_ACTIFS).map(([k,v])=>`<option value="${k}" ${f.tri===k?"selected":""}>${v}</option>`).join("")}</select></label></div>
-    ${A.map(carteActif).join("") || `<div class="vide">Aucun résultat avec ces filtres.<br><button class="lien" data-raz>Retirer les filtres</button></div>`}
+    <div class="grille-actifs">${A.map(carteActif).join("")}</div>${A.length ? "" : `<div class="vide">Aucun résultat avec ces filtres.<br><button class="lien" data-raz>Retirer les filtres</button></div>`}
     ${noteRecherche(type)}`;
   el.querySelectorAll("[data-f]").forEach(b => b.onclick = () => {
     if (b.dataset.f==="per") { etat.per = b.dataset.v; ecrire("per", etat.per);
@@ -1170,14 +1212,33 @@ function rendreRech(){
     : `<p class="rech-vide">Aucun résultat pour « ${esc(rech.q.trim())} ».<br>Le bot suit environ ${indexRecherche().length} actifs ; je peux en ajouter d'autres sur demande.</p>`;
 }
 function ouvrirRech(){
+  if (matchMedia("(min-width:900px)").matches) $("#fond-rech").style.display = "";
   $("#recherche").classList.add("on"); $("#recherche").setAttribute("aria-hidden","false");
   rendreRech(); const i = $("#rech-q"); i.value = rech.q; setTimeout(()=>i.focus(), 30);
 }
-function fermerRech(){ $("#recherche").classList.remove("on"); $("#recherche").setAttribute("aria-hidden","true"); $("#rech-q").blur(); }
+function fermerRech(){ $("#fond-rech").style.display = "none"; $("#recherche").classList.remove("on"); $("#recherche").setAttribute("aria-hidden","true"); $("#rech-q").blur(); }
 $("#ouvrir-rech").onclick = ouvrirRech;
+$("#fond-rech").onclick = () => fermerRech();
+// raccourcis clavier (ordinateur) : / ou Ctrl+K pour chercher, Échap pour fermer, flèches dans les résultats
+document.addEventListener("keydown", e => {
+  const ouvert = $("#recherche").classList.contains("on"), champ = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName);
+  if ((e.key==="/" && !champ) || ((e.metaKey||e.ctrlKey) && e.key.toLowerCase()==="k")) { e.preventDefault(); ouvrirRech(); return; }
+  if (e.key==="Escape") {
+    if (ouvert) { fermerRech(); return; }
+    if ($("#feuille")?.classList.contains("on")) { fermerFeuille(); return; }
+    if ($("#fiche").classList.contains("on")) { if (location.hash) history.back(); else fermer(); }
+    return;
+  }
+  if (ouvert && (e.key==="ArrowDown" || e.key==="ArrowUp")) {
+    e.preventDefault(); const L = [...document.querySelectorAll("#rech-res .rech-l")]; if (!L.length) return;
+    let i = L.findIndex(b=>b.classList.contains("sel")); L[i]?.classList.remove("sel");
+    i = e.key==="ArrowDown" ? Math.min(L.length-1, i+1) : Math.max(0, i-1);
+    L[i].classList.add("sel"); L[i].scrollIntoView({block:"nearest"});
+  }
+});
 $("#rech-annuler").onclick = () => { rech.q = ""; fermerRech(); };
 $("#rech-q").addEventListener("input", e => { rech.q = e.target.value; rendreRech(); $("#rech-res").scrollTop = 0; });
-$("#rech-q").addEventListener("keydown", e => { if (e.key==="Enter") { const b = $("#rech-res .rech-l"); if (b) b.click(); } });
+$("#rech-q").addEventListener("keydown", e => { if (e.key==="Enter") { const b = $("#rech-res .rech-l.sel") || $("#rech-res .rech-l"); if (b) b.click(); } });
 $("#rech-types").onclick = e => { const b=e.target.closest("button"); if(!b) return; rech.type = b.dataset.t; rendreRech(); };
 $("#rech-res").onclick = e => { const b = e.target.closest(".rech-l"); if (!b) return;
   const t = b.dataset.t, r = indexRecherche().find(x=>x.ticker===t);

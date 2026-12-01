@@ -1,5 +1,5 @@
 // Service worker : l'app s'ouvre même sans réseau (dernières données connues).
-const VERSION = "bot-bourse-v10";
+const VERSION = "bot-bourse-v11";
 const COQUILLE = ["./", "./index.html", "./manifest.webmanifest", "./apple-touch-icon.png", "./icon-192.png"];
 
 self.addEventListener("install", e => {

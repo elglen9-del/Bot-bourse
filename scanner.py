@@ -300,7 +300,8 @@ def ecrire_site(payload: dict, dossier: Path):
     leger = {**payload, "opportunites": [{k: v for k, v in o.items() if k != "graph"} for o in payload["opportunites"]]}
     txt = json.dumps(nettoyer(leger), ensure_ascii=False, allow_nan=False, default=str, separators=(",", ":"))
     (dossier / "data.json").write_text(txt, encoding="utf-8")
-    ecrire_dashboard(payload, dossier / "ordinateur.html")
+    # version ordinateur = la même app, avec sa mise en page grand écran (onglets sur le côté)
+    shutil.copy2(source / "index.html", dossier / "ordinateur.html")
 
 
 def signal_actif(tk: str, classe: str, c: pd.Series, validation: dict | None) -> dict:
