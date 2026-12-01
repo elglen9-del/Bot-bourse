@@ -48,7 +48,7 @@ def charger_secteurs() -> dict:
         return {}
 
 
-def completer_secteurs(tickers: list[str], maxi: int = 150, demo: bool = False) -> dict:
+def completer_secteurs(tickers: list[str], maxi: int = 500, demo: bool = False) -> dict:
     """Secteur et date des prochains résultats, mis en cache (secteur : permanent ; résultats : 5 jours).
     On complète au plus `maxi` actions par passage pour rester rapide."""
     cache = charger_secteurs()
