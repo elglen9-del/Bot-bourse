@@ -187,6 +187,9 @@ def swing_trades(df_ind: pd.DataFrame, regime: pd.Series | None, variante: str):
 
 # ----------------------------------------------------------------------------- programme
 def main():
+    if sys.argv[1:2] == ["tournoi"]:         # tournoi des stratégies publiées
+        import tournoi
+        return tournoi.main(sys.argv[2:] or None)
     if sys.argv[1:2] == ["actifs"]:          # laboratoire ETF et cryptos uniquement
         from recherche_actifs import main_actifs
         return main_actifs()
