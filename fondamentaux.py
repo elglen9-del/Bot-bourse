@@ -175,6 +175,7 @@ def contexte_indice(df: pd.DataFrame) -> dict:
         "cours": float(der),
         "var_jour": float(der / c.iloc[-2] - 1),
         "var_1m": float(der / c.iloc[-22] - 1),
+        "var_5j": float(der / c.iloc[-6] - 1),
         "au_dessus_mm200": bool(haussier),
         "au_dessus_mm50": bool(der > sma50),
         "regime": "haussier" if haussier and der > sma50 else "neutre" if haussier or der > sma50 else "baissier",

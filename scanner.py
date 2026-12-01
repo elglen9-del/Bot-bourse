@@ -362,7 +362,8 @@ def preparer(args) -> dict:
                 a = mesures_actif(tk, actifs_def[tk], df, validation)
                 if a:
                     actifs["Crypto" if a["marche"] == "Crypto" else "ETF"].append(a)
-                    prix[tk] = [a["nom"], a["marche"], a["cours"], a["var_jour"], a["haut"], a["bas"], a["date"], a["sma5"]]
+                    prix[tk] = [a["nom"], a["marche"], a["cours"], a["var_jour"], a["haut"], a["bas"], a["date"], a["sma5"],
+                                a["perf_1s"]]
             except Exception as e:  # noqa: BLE001
                 print(f"  ! {tk} ignoré : {e}")
             continue
@@ -379,7 +380,8 @@ def preparer(args) -> dict:
             prix[tk] = [info["nom"], info["marche"], round(float(d["Close"].iloc[-1]), 4),
                         round(float(d["Close"].iloc[-1] / d["Close"].iloc[-2] - 1), 5),
                         round(float(d["High"].iloc[-1]), 4), round(float(d["Low"].iloc[-1]), 4),
-                        str(d.index[-1].date()), round(float(d["Close"].iloc[-5:].mean()), 4)]
+                        str(d.index[-1].date()), round(float(d["Close"].iloc[-5:].mean()), 4),
+                        round(float(d["Close"].iloc[-1] / d["Close"].iloc[-6] - 1), 5) if len(d) > 6 else None]
         except Exception:  # noqa: BLE001
             pass
         try:  # radar : mouvements des 5 dernières séances
@@ -413,13 +415,15 @@ def preparer(args) -> dict:
 
     liq = [r for r in radar if r["liquide"] and r["var_5j"] == r["var_5j"]]
     hausses = sorted(liq, key=lambda r: -r["var_5j"])[:20]
-    baisses = sorted(liq, key=lambda r: r["var_5j"])[:12]
+    baisses = sorted(liq, key=lambda r: r["var_5j"])[:15]
+    hausses_j = sorted(liq, key=lambda r: -r["var_jour"])[:20]
+    baisses_j = sorted(liq, key=lambda r: r["var_jour"])[:15]
     journal = jr.charger(None if args.demo else os.environ.get("APP_URL"))
     jr.mettre_a_jour(journal, donnees)
     return {
         "candidats": candidats, "ctx": ctx_marches, "global": stats_globales(trades),
         "strategies": classement(trades, validation), "prix": prix,
-        "radar": {"hausses": hausses, "baisses": baisses}, "actifs": actifs,
+        "radar": {"hausses": hausses, "baisses": baisses, "hausses_j": hausses_j, "baisses_j": baisses_j}, "actifs": actifs,
         "recherche_actifs": {k: v for k, v in ((validation or {}).get("actifs") or {}).items() if k in ("rotation", "date")}, "journal": journal, "donnees": donnees,
         "nb_analysees": len(donnees) - len(indices) - sum(len(v) for v in actifs.values()), "scan_le": datetime.now(),
     }
@@ -457,7 +461,10 @@ def publier(etat: dict, args) -> Path:
     uniques = list({f["ticker"]: f for f in candidats}.values())   # une seule recherche par action
     deja = {f["ticker"] for f in uniques}
     radar = copy.deepcopy(etat.get("radar", {"hausses": [], "baisses": []}))
-    radar_tk = [r for r in radar["hausses"] + radar["baisses"] if r["ticker"] not in deja]
+    for k in ("hausses_j", "baisses_j"):
+        radar.setdefault(k, [])
+    tous_radar = radar["hausses"] + radar["baisses"] + radar["hausses_j"] + radar["baisses_j"]
+    radar_tk = list({r["ticker"]: r for r in tous_radar if r["ticker"] not in deja}.values())
 
     def news_seules(r):
         if args.sans_news:
@@ -500,13 +507,13 @@ def publier(etat: dict, args) -> Path:
 
     analyses_radar = {}
     if ia.actif() and not args.demo:
-        tous = {r["ticker"]: par_ticker.get(r["ticker"], (None, []))[1] or news_radar.get(r["ticker"], [])
-                for r in radar["hausses"][:8] + radar["baisses"][:6]}
+        tete = radar["hausses"][:6] + radar["baisses"][:4] + radar["hausses_j"][:4] + radar["baisses_j"][:4]
+        tous = {r["ticker"]: par_ticker.get(r["ticker"], (None, []))[1] or news_radar.get(r["ticker"], []) for r in tete}
         for a_list in tous.values():
             nw.synthese(a_list)   # calcule l'âge des articles
-        pseudo = [{**r, "statut": "radar"} for r in radar["hausses"][:8] + radar["baisses"][:6]]
+        pseudo = list({r["ticker"]: {**r, "statut": "radar"} for r in tete}.values())
         analyses_radar = ia.analyser(pseudo, tous, maxi=10)
-    for r in radar["hausses"] + radar["baisses"]:
+    for r in tous_radar:
         if analyses_radar.get(r["ticker"], {}).get("explication"):
             r["explication_ia"] = analyses_radar[r["ticker"]]["explication"]
         arts = par_ticker.get(r["ticker"], (None, []))[1] or news_radar.get(r["ticker"], [])

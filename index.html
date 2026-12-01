@@ -304,6 +304,33 @@ h1{font-size:28px}
 .tri-ligne{flex-direction:row;align-items:baseline;gap:4px}
 .entete h3 .tk{font-weight:400}
 @media (max-width:360px){.chaleur{grid-template-columns:repeat(3,1fr)}.c-spark{display:none}}
+/* barre d'outils : recherche + Jour/Semaine */
+.outils{display:flex;gap:8px;align-items:center;margin-top:10px}
+.champ-rech{flex:1;min-width:0;display:flex;align-items:center;gap:7px;height:38px;padding:0 12px;border-radius:12px;background:var(--surface-2);color:var(--text-muted);font-size:14.5px;text-align:left;white-space:nowrap;overflow:hidden}
+.champ-rech svg,.rech-input svg{width:17px;height:17px;flex:none}
+.seg.seg-vue{margin:0;flex:none;width:156px}
+.seg.seg-vue button{min-height:34px;padding:6px 4px}
+.recherche{position:fixed;inset:0;z-index:15;background:var(--bg);display:flex;flex-direction:column;opacity:0;pointer-events:none;transform:translateY(8px);transition:opacity .18s,transform .18s}
+.recherche.on{opacity:1;pointer-events:auto;transform:none}
+.rech-tete{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 10px) 16px 8px}
+.rech-input{flex:1;display:flex;align-items:center;gap:8px;height:42px;padding:0 12px;border-radius:12px;background:var(--surface-2);color:var(--text-muted)}
+.rech-input input{flex:1;min-width:0;border:0;background:none;outline:none;font-size:16px;color:var(--text-primary);-webkit-appearance:none}
+.rech-input input::-webkit-search-cancel-button{-webkit-appearance:none}
+.rech-tete .lien{margin:0;font-size:15.5px}
+.rech-types{padding:2px 16px 8px;flex:none}
+.rech-res{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 16px calc(24px + env(safe-area-inset-bottom))}
+.rech-gr{font-size:13px;font-weight:600;color:var(--text-secondary);margin:14px 0 4px}
+.rech-l{display:flex;align-items:center;gap:12px;width:100%;padding:11px 0;border-bottom:1px solid var(--border);text-align:left}
+.rech-l:active{opacity:.6}
+.rech-l .r1{flex:1;min-width:0}
+.rech-l .r1 b{display:block;font-size:15.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rech-l .r1 span{font-size:12.5px;color:var(--text-muted)}
+.rech-l .r2{text-align:right;font-variant-numeric:tabular-nums;font-size:14.5px;flex:none}
+.rech-l .r2 div{font-weight:600}
+.rech-l .pill{margin-left:6px;vertical-align:1px}
+.rech-l mark{background:none;color:var(--accent);font-weight:700}
+.rech-vide{padding:32px 8px;text-align:center;color:var(--text-secondary);font-size:14.5px;line-height:1.5}
+@media (max-width:360px){.seg.seg-vue{width:132px}.champ-rech{font-size:13.5px}}
 </style>
 </head>
 <body>
@@ -316,6 +343,10 @@ h1{font-size:28px}
       <button class="rond" id="b-strat" aria-label="Stratégies"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></button>
       <button class="rond" id="b-regl" aria-label="Réglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></button>
     </div>
+  </div>
+  <div class="outils">
+    <button class="champ-rech" id="ouvrir-rech" aria-label="Rechercher une action, un ETF ou une crypto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>Action, ETF, crypto…</button>
+    <div class="seg seg-vue" id="seg-vue" role="tablist" aria-label="Période des variations"><button data-v="jour">Jour</button><button data-v="semaine">Semaine</button></div>
   </div>
 </header>
 <div class="hors" id="hors">Hors ligne : affichage des dernières données reçues</div>
@@ -360,6 +391,16 @@ h1{font-size:28px}
   <div class="barre-action" id="barre-action"></div>
 </div>
 
+<div class="recherche" id="recherche" aria-hidden="true">
+  <div class="rech-tete">
+    <label class="rech-input"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="rech-q" type="search" placeholder="Nom ou symbole : LVMH, AAPL, Bitcoin…" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></label>
+    <button class="lien" id="rech-annuler">Annuler</button>
+  </div>
+  <div class="chips-f rech-types" id="rech-types"></div>
+  <div class="rech-res" id="rech-res"></div>
+</div>
+
 <div class="feuille-fond" id="fond"></div>
 <div class="feuille" id="feuille"><div class="poignee"></div><div id="feuille-c"></div></div>
 
@@ -385,8 +426,16 @@ const lire = (k,d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; }
 const ecrire = (k,v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 let favoris = lire("favoris", []);
 etat.tri = lire("tri", "score");
-etat.per = lire("per", "perf_1m");
-const TRIS = {score:"Score", var:"Variation du jour", potentiel:"Potentiel"};
+etat.vue = lire("vue", "jour");
+etat.per = lire("per", etat.vue === "semaine" ? "perf_1s" : "var_jour");
+const LVUE = () => etat.vue === "semaine" ? "sur 5 jours" : "aujourd'hui";
+const LVUE_C = () => etat.vue === "semaine" ? "5 j" : "auj.";
+function varVue(o){   // variation de la période choisie (jour / semaine) pour une action, un ETF ou une crypto
+  if (etat.vue === "jour") return o.var_jour;
+  const p = D?.prix?.[o.ticker];
+  return o.var_5j ?? o.perf_1s ?? (p ? p[8] : null);
+}
+const TRIS = {score:"Score", var:"Variation", potentiel:"Potentiel"};
 let stratsOff = lire("strats_off", []);
 let positions = lire("positions", []);
 let clotures = lire("clotures", []);
@@ -430,14 +479,15 @@ function brief(){
   const A = actives(), opp = A.filter(o=>GR.opp.includes(o.verdict_code)), forte = opp.filter(o=>o.verdict_code==="forte");
   let pnl = {}, alertes = 0;
   positions.forEach(p => { const e = etatPosition(p); pnl[p.marche] = (pnl[p.marche]||0) + e.pnl; if (e.al.length) alertes++; });
-  const nouv = D.meta.nb_nouvelles || 0, top = (D.radar?.hausses||[])[0];
+  const nouv = D.meta.nb_nouvelles || 0, top = ((etat.vue==="semaine" ? D.radar?.hausses : D.radar?.hausses_j) || D.radar?.hausses || [])[0];
   const phrase = opp.length ? `${opp.length} opportunité${opp.length>1?"s":""} validée${opp.length>1?"s":""} aujourd'hui${forte.length?`, dont ${forte.length} forte${forte.length>1?"s":""}`:""}`
                             : "Pas d'opportunité validée aujourd'hui";
   const lignes = [];
   if (positions.length) lignes.push(`<button class="b-ligne" data-go="positions"><span>Mes positions</span><b>${Object.entries(pnl).map(([m,v])=>`<span class="${v>=0?"pos-c2":"neg-c2"}">${argent(v,m)}</span>`).join(" ")}${alertes?` <span class="b-al">${alertes} alerte${alertes>1?"s":""}</span>`:""}</b></button>`);
-  if (top) lignes.push(`<button class="b-ligne" data-go="marches"><span>Hausse de la semaine</span><b>${esc(top.nom)} ${pct(top.var_5j,0)}</b></button>`);
+  if (top) lignes.push(`<button class="b-ligne" data-go="marches"><span>${etat.vue==="semaine"?"Hausse de la semaine":"Hausse du jour"}</span><b>${esc(top.nom)} ${pct(varVue(top),0)}</b></button>`);
   if (nouv) lignes.push(`<button class="b-ligne" data-go="marches" data-mk="actus"><span>Nouvelles news</span><b>${nouv} article${nouv>1?"s":""}</b></button>`);
-  const indices = Object.values(D.marches||{}).map(c=>`<span class="b-ix">${c.indice} <b class="${c.var_jour>=0?"pos-c2":"neg-c2"}">${pct(c.var_jour)}</b></span>`).join("");
+  const iv = c => etat.vue==="semaine" ? c.var_5j : c.var_jour;
+  const indices = Object.values(D.marches||{}).map(c=>`<span class="b-ix">${c.indice} <b class="${iv(c)>=0?"pos-c2":"neg-c2"}">${pct(iv(c))}</b></span>`).join("") + `<span class="b-ix">${LVUE()}</span>`;
   $("#brief").innerHTML = `<p class="b-titre">${phrase}</p>
     ${!opp.length?`<p class="b-sous">Les stratégies validées ne donnent que quelques signaux par semaine. Jette un œil au radar ou aux actions à surveiller.</p>`:""}
     ${lignes.join("")}<div class="b-ixs">${indices}</div>`;
@@ -474,7 +524,7 @@ function carte(o, contexte){
       <div class="strat-l">${esc(nomStrat(o.strategie))} <span class="tk">${o.ticker}</span></div>
       ${raison?`<div class="raison">${esc(raison)}</div>`:""}
       ${pills.length||sante?`<div class="lig">${pills.join("")}${sante}</div>`:""}</div>
-    <div class="c2"><div class="px">${px(o.cours,o)}</div><div class="${o.var_jour>=0?"pos":"neg"} var">${pct(o.var_jour)}</div>
+    <div class="c2"><div class="px">${px(o.cours,o)}</div><div class="${varVue(o)>=0?"pos":"neg"} var">${pct(varVue(o))} <span class="tk">${LVUE_C()}</span></div>
       ${o.statut!=="aucun"&&o.objectif?`<div class="tk">visé ${pct(o.objectif/o.cours-1,0)}</div>`:""}</div></button>`;
 }
 function noteSante(o){
@@ -485,7 +535,7 @@ function noteSante(o){
 let sainesSeules = lire("saines", false);
 function brancher(el){ el.querySelectorAll(".carte").forEach(b => b.onclick = () => ouvrir(b.dataset.id)); }
 function trier(L){
-  const k = {score:o=>-o.score, var:o=>-(o.var_jour||0), potentiel:o=>-((o.objectif||o.cours)/o.cours)}[etat.tri] || (o=>-o.score);
+  const k = {score:o=>-o.score, var:o=>-(varVue(o)||0), potentiel:o=>-((o.objectif||o.cours)/o.cours)}[etat.tri] || (o=>-o.score);
   return L.slice().sort((a,b)=>k(a)-k(b));
 }
 function signaux(){
@@ -516,13 +566,15 @@ function carteRadar(r){
   const gap = r.gap_max >= 0.05 && (r.vol_max||0) >= 3 ? `<span class="pill v-forte">Bond ${pct(r.gap_max,0)} sur volume ×${num(r.vol_max,0)}</span>` : "";
   return `<button class="carte carte-radar" data-id="${esc(sig ? sig.id : "t:"+r.ticker)}">
     <div class="c1"><div class="ligne-haut"><div><div class="nm">${esc(r.nom)}</div><div class="strat-l"><span class="tk">${r.ticker}, ${r.marche}</span>${sig?` ${esc(nomStrat(sig.strategie))}`:""}</div></div>
-      <div class="c2"><div class="px ${r.var_5j>=0?"pos":"neg"} gros">${pct(r.var_5j)}</div><div class="tk">5 jours · <span class="${r.var_jour>=0?"pos":"neg"}">${pct(r.var_jour)}</span> auj.</div></div></div>
+      <div class="c2"><div class="px ${varVue(r)>=0?"pos":"neg"} gros">${pct(varVue(r))}</div><div class="tk">${etat.vue==="semaine"?`5 jours · <span class="${r.var_jour>=0?"pos":"neg"}">${pct(r.var_jour)}</span> auj.`:`aujourd'hui · <span class="${r.var_5j>=0?"pos":"neg"}">${pct(r.var_5j)}</span> 5 j`}</div></div></div>
       ${pourquoiMouvement(r)}
       ${gap||sig?`<div class="lig">${gap}${sig?`<span class="pill v-${sig.verdict_code}">${VC[sig.verdict_code]}</span>`:""}</div>`:""}</div></button>`;
 }
 function marches(){
-  $("#indices").innerHTML = Object.values(D.marches||{}).map(c=>`<div class="ix"><div class="ix-n">${c.indice}</div><div class="ix-v ${c.var_jour>=0?"pos":"neg"}">${pct(c.var_jour)}</div><div class="tk">${c.regime==="haussier"?"Tendance haussière":c.regime==="baissier"?"Tendance baissière":"Tendance neutre"}</div></div>`).join("");
-  const R = D.radar || {hausses:[], baisses:[]};
+  const iv = c => etat.vue==="semaine" ? c.var_5j : c.var_jour;
+  $("#indices").innerHTML = Object.values(D.marches||{}).map(c=>`<div class="ix"><div class="ix-n">${c.indice}</div><div class="ix-v ${iv(c)>=0?"pos":"neg"}">${pct(iv(c))}</div><div class="tk">${c.regime==="haussier"?"Tendance haussière":c.regime==="baissier"?"Tendance baissière":"Tendance neutre"}</div></div>`).join("");
+  const R0 = D.radar || {hausses:[], baisses:[]}, sem = etat.vue === "semaine";
+  const R = {hausses: (sem ? R0.hausses : R0.hausses_j) || R0.hausses || [], baisses: (sem ? R0.baisses : R0.baisses_j) || R0.baisses || []};
   document.querySelectorAll("#seg-mk button").forEach(x=>{ x.classList.toggle("on", x.dataset.v===etat.mk);
     if (x.dataset.v!=="actus") x.innerHTML = `${x.dataset.v==="hausses"?"Hausses":"Baisses"} <span class="cpt">${(R[x.dataset.v]||[]).length}</span>`; });
   $("#filtres-mk").innerHTML = `<div class="chips-f">${chipsMarches(etat.mm,"mm")}</div>`;
@@ -530,7 +582,7 @@ function marches(){
   const f = r => etat.mm==="tous" || r.marche===etat.mm;
   if (etat.mk !== "actus") {
     const L = (R[etat.mk] || []).filter(f);
-    $("#liste-mk").innerHTML = `<p class="p">${etat.mk==="hausses"?"Plus fortes hausses":"Plus fortes baisses"} des 5 dernières séances, avec les articles qui expliquent le mouvement.</p>`
+    $("#liste-mk").innerHTML = `<p class="p">${etat.mk==="hausses"?"Plus fortes hausses":"Plus fortes baisses"} ${sem?"des 5 dernières séances":"de la séance"}, avec les articles qui expliquent le mouvement.</p>`
       + (L.map(carteRadar).join("") || `<div class="vide">Aucune sur ce marché.</div>`);
     brancher($("#liste-mk"));
   } else {
@@ -614,7 +666,10 @@ function vueActifs(type){
     ${A.map(carteActif).join("") || `<div class="vide">Aucun résultat avec ces filtres.<br><button class="lien" data-raz>Retirer les filtres</button></div>`}
     ${noteRecherche(type)}`;
   el.querySelectorAll("[data-f]").forEach(b => b.onclick = () => {
-    if (b.dataset.f==="per") { etat.per = b.dataset.v; ecrire("per", etat.per); vueActifs("ETF"); vueActifs("Crypto"); return; }
+    if (b.dataset.f==="per") { etat.per = b.dataset.v; ecrire("per", etat.per);
+      const nv = etat.per==="var_jour" ? "jour" : etat.per==="perf_1s" ? "semaine" : null;
+      if (nv && nv!==etat.vue) { etat.vue = nv; ecrire("vue", nv); majVue(); tout(); return; }
+      vueActifs("ETF"); vueActifs("Crypto"); return; }
     f[b.dataset.f] = b.dataset.v; vueActifs(type); });
   const st = el.querySelector("[data-tri]"); st.onchange = () => { f.tri = st.value; vueActifs(type); };
   const rz = el.querySelector("[data-raz]"); if (rz) rz.onclick = () => { Object.assign(f, {cat:"tous", tend:"tous", sig:"tous"}); vueActifs(type); };
@@ -688,7 +743,7 @@ function vuePositions(){
     return `<button class="pos-c" data-i="${i}">
       <div class="pos-l"><div class="nm">${esc(p.nom)}</div><div class="px ${e.pnl>=0?"pos":"neg"}" style="font-weight:700">${argent(e.pnl,p.marche)}</div></div>
       <div class="pos-l tk"><span>${p.ticker} · ${num(p.quantite,0)} × ${px(p.prix,p)}${p.strategie?" · "+esc(nomStrat(p.strategie)):""}</span><span class="${e.pnlp>=0?"pos":"neg"}">${pct(e.pnlp)}</span></div>
-      <div class="pos-l tk"><span>Cours ${px(e.last,p)}${e.c?` (${pct(e.c.var)} auj.)`:" (cours indisponible)"}</span><span>${e.jours} séance(s)</span></div>
+      <div class="pos-l tk"><span>Cours ${px(e.last,p)}${e.c?` (${pct(etat.vue==="semaine" ? D.prix[p.ticker]?.[8] : e.c.var)} ${LVUE_C()})`:" (cours indisponible)"}</span><span>${e.jours} séance(s)</span></div>
       ${p.stop||p.objectif?`<div class="jauge"><b style="left:${pos(p.prix)}%"></b><i style="left:calc(${pos(e.last)}% - 1px)"></i></div>
       <div class="jl"><span>Stop ${px(p.stop,p)}</span><span>Objectif ${px(p.objectif,p)}</span></div>`:""}
       ${e.al.map(([s,t])=>`<div class="alerte-pos" style="background:var(--${s}-bg);color:var(--${s})">${esc(t)}</div>`).join("")}
@@ -971,8 +1026,9 @@ function brancherControles(o){
   $("#g-h").onclick = e => { const b=e.target.closest("button"); if(!b) return; vue.h=b.dataset.v; ecrire("vue_graphe",vue); $("#g-h").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b)); dessiner(o); };
   $("#g-t").onclick = e => { const b=e.target.closest("button"); if(!b) return; vue.type=b.dataset.v; ecrire("vue_graphe",vue); $("#g-t").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b)); dessiner(o); };
 }
+let dernierDessin = null;
 async function dessiner(o){
-  const box = $("#ch"); if (!box) return;
+  const box = $("#ch"); if (!box) return; dernierDessin = o;
   let h = await chargerHist(o.ticker);
   if (!h && o.graph) { const G=o.graph; h = {d:G.dates, o:G.close, h:G.close, l:G.close, c:G.close, v:G.close.map(()=>0)}; }
   if (!h) { box.innerHTML = `<p class="p">Graphique indisponible hors ligne.</p>`; return; }
@@ -981,7 +1037,7 @@ async function dessiner(o){
   const N = Math.min(HORIZONS[vue.h], h.c.length), deb = h.c.length - N;
   let S = {d:h.d.slice(deb), o:h.o.slice(deb), h:h.h.slice(deb), l:h.l.slice(deb), c:h.c.slice(deb), v:h.v.slice(deb),
            m20:sma20.slice(deb), m50:sma50.slice(deb), m200:sma200.slice(deb), rsi:rs.slice(deb)};
-  if (vue.type==="bougies" && N > 140) { // bougies hebdomadaires au-delà de ~6 mois
+  if (vue.type==="bougies" && (N > 140 || (etat.vue === "semaine" && N > 30))) { // bougies hebdomadaires (vue Semaine ou longue période)
     const w = hebdo(S), idx = []; let k=0; S.d.forEach((d,i)=>{ if (d===w.d[k]) { idx.push(i); k++; } });
     S = {...w, m20:idx.map(i=>S.m20[i]), m50:idx.map(i=>S.m50[i]), m200:idx.map(i=>S.m200[i]), rsi:idx.map(i=>S.rsi[i]), hebdo:true};
   }
@@ -1050,6 +1106,77 @@ function allerA(tab){
   window.scrollTo(0, defilement[tab] || 0);
 }
 document.querySelectorAll("#tabbar button").forEach(b => b.onclick = () => allerA(b.dataset.t));
+
+/* ------------------------------------------------------------------ recherche */
+const sansAccent = x => String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+const rech = {type:"Tout", q:""};
+function typeActif(m){ return /^ETF/.test(m) ? "ETF" : m==="Crypto" ? "Crypto" : "Actions"; }
+function indexRecherche(){
+  if (rech.idx && rech.src === D) return rech.idx;
+  const sig = {}; (D.opportunites||[]).forEach(o => { if (!sig[o.ticker] || o.score > sig[o.ticker].score) sig[o.ticker] = o; });
+  const act = {}; [...(D.actifs?.ETF||[]), ...(D.actifs?.Crypto||[])].forEach(a => act[a.ticker] = a);
+  rech.idx = Object.entries(D.prix||{}).map(([t,p]) => { const a = act[t];
+    return {ticker:t, sym:a?.sym||t, nom:p[0], marche:p[1], type:typeActif(p[1]), close:p[2], var_jour:p[3], var_5j:p[8], o:sig[t], a,
+            k:sansAccent(t+" "+(a?.sym||"")+" "+p[0])}; });
+  rech.src = D; return rech.idx;
+}
+function surligner(txt, q){
+  if (!q) return esc(txt); const i = sansAccent(txt).indexOf(q);
+  return i<0 ? esc(txt) : esc(txt.slice(0,i)) + "<mark>" + esc(txt.slice(i,i+q.length)) + "</mark>" + esc(txt.slice(i+q.length));
+}
+function ligneRech(r, q){
+  const v = etat.vue==="semaine" ? r.var_5j : r.var_jour;
+  const badge = r.o && GR.opp.includes(r.o.verdict_code) ? `<span class="pill v-${r.o.verdict_code}">${VC[r.o.verdict_code]}</span>`
+    : r.a?.signal?.investi && r.type==="Crypto" ? `<span class="pill v-opportunite">Investi</span>` : "";
+  const lieu = r.type==="Actions" ? r.marche : r.type==="ETF" ? (r.a?.cat ? r.a.cat+" · " : "")+r.marche.replace("ETF ","") : (r.a?.cat||"Crypto");
+  return `<button class="rech-l" data-t="${esc(r.ticker)}"><div class="r1"><b>${surligner(r.nom,q)}${badge}</b><span>${surligner(r.sym,q)} · ${esc(lieu)}</span></div>
+    <div class="r2"><div>${px(r.close,r)}</div><span class="${v>=0?"pos":"neg"}">${pct(v)}</span></div></button>`;
+}
+function rendreRech(){
+  if (!D) return;
+  $("#rech-types").innerHTML = ["Tout","Actions","ETF","Crypto"].map(t=>`<button class="chip-f ${t===rech.type?"on":""}" data-t="${t}">${t}</button>`).join("");
+  const q = sansAccent(rech.q.trim()), I = indexRecherche().filter(r => rech.type==="Tout" || r.type===rech.type);
+  const el = $("#rech-res"), per = etat.vue==="semaine" ? "sur 5 jours" : "du jour";
+  if (!q) {
+    const recents = lire("rech_recents", []).map(t => I.find(r=>r.ticker===t)).filter(Boolean);
+    const vk = r => etat.vue==="semaine" ? r.var_5j : r.var_jour;
+    const top = I.filter(r=>vk(r)!=null).sort((x,y)=>Math.abs(vk(y))-Math.abs(vk(x))).slice(0,12);
+    el.innerHTML = (recents.length ? `<div class="rech-gr">Récents</div>` + recents.map(r=>ligneRech(r,"")).join("") : "")
+      + `<div class="rech-gr">Plus gros mouvements ${per}</div>` + top.map(r=>ligneRech(r,"")).join("")
+      + `<p class="rech-vide">${I.length} ${rech.type==="Tout"?"actifs":rech.type==="Actions"?"actions":rech.type==="ETF"?"ETF":"cryptos"} suivis par le bot. Tapez un nom ou un symbole.</p>`;
+    return;
+  }
+  const res = I.map(r => { const t = sansAccent(r.ticker), sy = sansAccent(r.sym), n = sansAccent(r.nom);
+      const sc = t===q||sy===q ? 0 : t.startsWith(q)||sy.startsWith(q) ? 1 : n.startsWith(q) ? 2 : n.split(/[\s\-&.]+/).some(w=>w.startsWith(q)) ? 3 : r.k.includes(q) ? 4 : 9;
+      return [sc, r]; }).filter(x=>x[0]<9).sort((x,y)=>x[0]-y[0] || (y[1].o?1:0)-(x[1].o?1:0) || x[1].nom.localeCompare(y[1].nom)).slice(0,50).map(x=>x[1]);
+  el.innerHTML = res.length ? res.map(r=>ligneRech(r,q)).join("")
+    : `<p class="rech-vide">Aucun résultat pour « ${esc(rech.q.trim())} ».<br>Le bot suit environ ${indexRecherche().length} actifs ; je peux en ajouter d'autres sur demande.</p>`;
+}
+function ouvrirRech(){
+  $("#recherche").classList.add("on"); $("#recherche").setAttribute("aria-hidden","false");
+  rendreRech(); const i = $("#rech-q"); i.value = rech.q; setTimeout(()=>i.focus(), 30);
+}
+function fermerRech(){ $("#recherche").classList.remove("on"); $("#recherche").setAttribute("aria-hidden","true"); $("#rech-q").blur(); }
+$("#ouvrir-rech").onclick = ouvrirRech;
+$("#rech-annuler").onclick = () => { rech.q = ""; fermerRech(); };
+$("#rech-q").addEventListener("input", e => { rech.q = e.target.value; rendreRech(); $("#rech-res").scrollTop = 0; });
+$("#rech-q").addEventListener("keydown", e => { if (e.key==="Enter") { const b = $("#rech-res .rech-l"); if (b) b.click(); } });
+$("#rech-types").onclick = e => { const b=e.target.closest("button"); if(!b) return; rech.type = b.dataset.t; rendreRech(); };
+$("#rech-res").onclick = e => { const b = e.target.closest(".rech-l"); if (!b) return;
+  const t = b.dataset.t, r = indexRecherche().find(x=>x.ticker===t);
+  ecrire("rech_recents", [t, ...lire("rech_recents", []).filter(x=>x!==t)].slice(0,8));
+  fermerRech();
+  if (r?.o) ouvrir(r.o.id); else if (r?.a) ouvrir("a:"+t); else ouvrir("t:"+t);
+};
+
+function majVue(){
+  document.querySelectorAll("#seg-vue button").forEach(x=>x.classList.toggle("on", x.dataset.v===etat.vue));
+}
+$("#seg-vue").onclick = e => { const b=e.target.closest("button"); if(!b || b.dataset.v===etat.vue) return;
+  etat.vue = b.dataset.v; ecrire("vue", etat.vue);
+  etat.per = etat.vue === "semaine" ? "perf_1s" : "var_jour"; ecrire("per", etat.per);
+  majVue(); if (D) { tout(); if (dernierDessin && $("#ch")) dessiner(dernierDessin); } };
+majVue();
 $("#seg-mk").onclick = e => { const b=e.target.closest("button"); if(!b) return; etat.mk=b.dataset.v; marches(); };
 $("#seg-v").onclick = e => { const b=e.target.closest("button"); if(!b) return; etat.v=b.dataset.v; etat.nb=25; document.querySelectorAll("#seg-v button").forEach(x=>x.classList.toggle("on",x===b)); signaux(); };
 $("#seg-p").onclick = e => { const b=e.target.closest("button"); if(!b) return; etat.p=b.dataset.v; document.querySelectorAll("#seg-p button").forEach(x=>x.classList.toggle("on",x===b)); vuePositions(); };
