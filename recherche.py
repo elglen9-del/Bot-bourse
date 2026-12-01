@@ -187,6 +187,9 @@ def swing_trades(df_ind: pd.DataFrame, regime: pd.Series | None, variante: str):
 
 # ----------------------------------------------------------------------------- programme
 def main():
+    if sys.argv[1:2] == ["actifs"]:          # laboratoire ETF et cryptos uniquement
+        from recherche_actifs import main_actifs
+        return main_actifs()
     marches = sys.argv[1:] or ["paris", "us", "allemagne", "europe", "japon"]
     t0 = time.time()
     univers = construire_univers(marches)
@@ -390,8 +393,15 @@ def main():
             return bool(o)
         return o
 
+    try:
+        ancien = json.load(open("recherche_resultats.json", encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        ancien = {}
+    final = propre(resultats)
+    if "actifs" in ancien:
+        final["actifs"] = ancien["actifs"]
     with open("recherche_resultats.json", "w", encoding="utf-8") as fh:
-        json.dump(propre(resultats), fh, ensure_ascii=False)
+        json.dump(final, fh, ensure_ascii=False)
     print(f"\nTerminé en {(time.time() - t0) / 60:.1f} min. Rappel : univers actuel (biais du survivant), "
           "comparer surtout l'écart avec la référence ; les performances passées ne garantissent rien.")
 
