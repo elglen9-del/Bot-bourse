@@ -34,7 +34,8 @@ import news as nw
 import score
 import journal as jr
 import lundi as ld
-from strategie import STRATEGIES, analyser_action, classement, rentabilite, stats_globales
+from strategie import STRATEGIES, classement, fiche_neutre, rentabilite, stats_globales
+import portefeuilles as pf
 from univers import CRYPTO, DEVISES, ETF, MARCHES, construire_univers
 
 ICI = Path(__file__).resolve().parent
@@ -425,13 +426,6 @@ def preparer(args) -> dict:
                 print(f"  ! {tk} ignoré : {e}")
             continue
         info = univers.get(tk, {"nom": tk, "marche": "?"})
-        try:
-            fiches, tr = analyser_action(tk, df, forcer=tk in suivi, regime=regimes.get(info["marche"]))
-        except Exception as e:  # noqa: BLE001
-            print(f"  ! {tk} ignoré : {e}")
-            continue
-        for sid, ts in tr.items():
-            trades.setdefault((sid, info["marche"]), []).extend(ts)
         try:  # dernier cours de chaque action (pour « Mes positions » dans l'app)
             d = df.dropna(subset=["Close"])
             prix[tk] = [info["nom"], info["marche"], round(float(d["Close"].iloc[-1]), 4),
@@ -459,16 +453,28 @@ def preparer(args) -> dict:
                 })
         except Exception:  # noqa: BLE001
             pass
-        rs = None
-        idx = fd.INDICES.get(info["marche"])
-        if fiches and idx in donnees:
-            rs = fd.force_relative(df, donnees[idx])
-        for fiche in fiches:
-            fiche.update(info)
-            fiche["suivi"] = tk in suivi
-            fiche["_rs"] = rs
-            candidats.append(fiche)
-    print(f"    {len(candidats)} signaux sur {len({f['ticker'] for f in candidats})} actions ({round(time.time() - debut)} s)")
+
+    # ---- les 3 stratégies retenues : portefeuilles mensuels (classement sur tout le marché)
+    actions = {tk: v for tk, v in univers.items() if tk in donnees}
+    try:
+        portefeuilles, fiches = pf.calculer(donnees, actions, fd.INDICES, validation)
+    except Exception as e:  # noqa: BLE001
+        print(f"  ! portefeuilles : {e}")
+        portefeuilles, fiches = {}, []
+    deja = {f["ticker"] for f in fiches}
+    for tk in suivi:
+        if tk in donnees and tk not in deja:
+            f = fiche_neutre(tk, donnees[tk])
+            if f:
+                f.update(univers.get(tk, {"nom": tk, "marche": "?"}))
+                fiches.append(f)
+    for fiche in fiches:
+        idx = fd.INDICES.get(fiche["marche"])
+        fiche["suivi"] = fiche["ticker"] in suivi
+        fiche["_rs"] = fd.force_relative(donnees[fiche["ticker"]], donnees[idx]) if idx in donnees else None
+        candidats.append(fiche)
+    print(f"    {sum(f['statut'] == 'confirme' for f in candidats)} actions en portefeuille, "
+          f"{sum(f['statut'] == 'formation' for f in candidats)} entrées possibles ({round(time.time() - debut)} s)")
 
     liq = [r for r in radar if r["liquide"] and r["var_5j"] == r["var_5j"]]
     hausses = sorted(liq, key=lambda r: -r["var_5j"])[:20]
@@ -478,7 +484,7 @@ def preparer(args) -> dict:
     journal = jr.charger(None if args.demo else os.environ.get("APP_URL"))
     jr.mettre_a_jour(journal, donnees)
     return {
-        "candidats": candidats, "ctx": ctx_marches, "global": stats_globales(trades),
+        "candidats": candidats, "ctx": ctx_marches, "global": stats_globales(trades), "portefeuilles": portefeuilles,
         "strategies": classement(trades, validation), "prix": prix,
         "radar": {"hausses": hausses, "baisses": baisses, "hausses_j": hausses_j, "baisses_j": baisses_j}, "actifs": actifs,
         "recherche_actifs": {k: v for k, v in ((validation or {}).get("actifs") or {}).items() if k in ("rotation", "date")}, "journal": journal, "donnees": donnees,
@@ -647,7 +653,7 @@ def publier(etat: dict, args) -> Path:
     payload = {
         "opportunites": resultats, "global": etat["global"], "marches": etat["ctx"], "fil": fil,
         "poids": score.POIDS, "sources": sources, "strategies": strategies, "prix": etat["prix"],
-        "devises": DEVISES, "radar": radar, "lundi": liste_lundi, "actifs": actifs, "recherche_actifs": etat.get("recherche_actifs"),
+        "devises": DEVISES, "radar": radar, "lundi": liste_lundi, "portefeuilles": etat.get("portefeuilles"), "actifs": actifs, "recherche_actifs": etat.get("recherche_actifs"),
         "journal": [e for e in journal if e["statut"] in ("en_attente", "en_cours")][-60:]
                    + [e for e in journal if e["statut"] not in ("en_attente", "en_cours")][-40:],
         "meta": {
@@ -679,21 +685,19 @@ def publier(etat: dict, args) -> Path:
         (Path(args.site) / "journal.json").write_text(
             json.dumps(nettoyer({"entrees": journal}), ensure_ascii=False), encoding="utf-8")
     if not args.demo and not args.maintenant:   # pas de notification pendant un test à date simulée
-        n = notif.notifier(resultats, nw._cle, os.environ.get("APP_URL"), actifs["ETF"] + actifs["Crypto"], liste_lundi)
+        n = notif.notifier(resultats, nw._cle, os.environ.get("APP_URL"), actifs["ETF"] + actifs["Crypto"], liste_lundi,
+                            etat.get("portefeuilles"), strategies)
         if n:
             print(f"  {n} notification(s) envoyée(s) sur l'iPhone")
 
-    print("  Classement des stratégies (backtest 3 ans, frais déduits) :")
+    print("  Stratégies retenues (tournoi 2011-2026, frais compris) :")
     for sid, st in strategies.items():
-        for m, x in st["marches"].items():
-            if x["n"]:
-                v = st.get("validation", {}).get(m, {}).get("valid", {})
-                if v.get("n"):
-                    print(f"    {st['nom']:<24} {m:<9} validation 15 ans : {v['n']:>5} trades {v['moy'] * 100:+.2f} %/trade"
-                          + ("  ← recommandée" if m in st["recommandee"] else ""))
-                print(f"    {st['nom']:<24} {m:<9} 3 ans : {x['n']:>5} trades  {x['taux_reussite']*100:4.0f} % gagnants  "
-                      f"{x['rendement_moyen']*100:+.2f} %/trade  {x['rendement_par_jour']*100:+.3f} %/jour  "
-                      f"FP {x['facteur_profit'] or 0:.2f}  {x['duree_moy']:.1f} j")
+        for m, v in st.get("validation", {}).items():
+            a, r_ = v.get("valid") or {}, (v.get("reference") or {}).get("valid") or {}
+            if a.get("cagr") is not None:
+                print(f"    {st['nom']:<34} {m:<9} 2019-2026 : {a['cagr'] * 100:5.1f} %/an, pire baisse {a['max_dd'] * 100:5.1f} % "
+                      f"(référence {r_.get('cagr', 0) * 100:5.1f} %/an, {r_.get('max_dd', 0) * 100:5.1f} %)"
+                      + ("  ← validée" if v.get("validee") else ""))
     for r in resultats[:12]:
         print(f"  {r['score']:>3}/100  {r['ticker']:<9} {r['nom'][:24]:<24} {r['strategie']:<9} {r['verdict']}")
     ko = [s["nom"] for s in sources if s["ok"] == 0]

@@ -155,11 +155,11 @@ def _plan(marche: str, sens: int, ouvert: bool) -> str:
         return ("Mauvaise nouvelle : à éviter pour l'instant. Si la chute est forte et que la nouvelle n'est pas grave, "
                 "surveiller un éventuel rebond sur survente dans les jours suivants.")
     if marche == "US":
-        return ("Si l'action ouvre à +5 % ou plus à 15 h 30 avec un fort volume, c'est un signal Gap "
-                "(règle validée sur les actions américaines, sortie sous la moyenne 5 jours). "
-                f"{tr}, mais avant 15 h 30 le prix suit le pré-marché avec un écart achat/vente plus large : "
-                "utilise un ordre à cours limité et évite les 5 premières minutes.")
-    return ("Ouverture à 9 h. Pas de règle Gap validée sur les marchés européens : à surveiller, pas un signal d'achat. "
+        return ("Wall Street ouvre à 15 h 30. Un gros écart à l'ouverture n'est pas un signal d'achat en soi : "
+                "dans le tournoi des stratégies, acheter les gaps ne survit pas aux frais. Sers-toi de la liste pour "
+                f"être prêt, pas pour acheter dans la précipitation. {tr}, mais avant 15 h 30 le prix suit le "
+                "pré-marché avec un écart achat/vente plus large : ordre à cours limité, et évite les 5 premières minutes.")
+    return ("Ouverture à 9 h. À surveiller, pas un signal d'achat : dans le tournoi des stratégies, acheter les gaps ne survit pas aux frais. "
             f"{tr} ; avant 9 h les prix sont moins fiables, préfère un ordre à cours limité.")
 
 

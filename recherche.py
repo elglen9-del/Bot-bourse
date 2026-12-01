@@ -319,7 +319,7 @@ def main():
             print(f"  {v:<22} entr. {f(st)} | VALID {f(sv)}")
 
     # ---- règles exactes des stratégies du bot
-    from strategie import STRATEGIES, backtest
+    from strategie import ANCIENNES as STRATEGIES, backtest
     print("\n" + "=" * 100 + "\nSTRATÉGIES DU BOT (règles exactes utilisées dans l'app)\n" + "=" * 100)
     resultats["bot"] = {sid: {} for sid in STRATEGIES}
     for m, idx in sorted(indices.items()):

@@ -401,6 +401,36 @@ h1{font-size:28px}
 .l-sig.non{background:var(--neutral-bg);color:var(--text-secondary)}
 .lundi .lien{display:block;margin:4px 0 8px}
 @media (min-width:900px){.lundi-liste{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}.lundi-liste>div{min-width:0}}
+/* portefeuilles du mois */
+.pf{background:var(--surface-1);border:1px solid var(--border);border-radius:18px;padding:14px 14px 8px;margin:0 0 14px}
+.pf-t{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.pf-t h2{margin:0;font:700 19px/1.2 var(--rond)}
+.pf-t span{font-size:12.5px;color:var(--text-muted);white-space:nowrap}
+.pf .seg{margin:10px 0 8px}
+.pf .seg button{font-size:12.5px;white-space:normal;line-height:1.2;padding:6px 4px}
+.pf-sous{font-size:13px;color:var(--text-secondary);line-height:1.45;margin:2px 0 8px}
+.pf-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0 10px}
+.pf-stats div{background:var(--surface-2);border-radius:10px;padding:7px 9px;font-size:11.5px;color:var(--text-secondary);line-height:1.3}
+.pf-stats b{display:block;font-size:15px;color:var(--text-primary);font-variant-numeric:tabular-nums}
+.pf-l{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:9px 0;border-top:1px solid var(--border)}
+.pf-l .rg{width:22px;height:22px;border-radius:50%;background:var(--surface-2);font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none;color:var(--text-secondary)}
+.pf-l .r1{flex:1;min-width:0}
+.pf-l .r1 b{font-size:15px;font-weight:600;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pf-l .r2{text-align:right;font-variant-numeric:tabular-nums;flex:none}
+.pf-l .r2 b{display:block;font-size:14.5px}
+.pf-nv{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;background:var(--good-bg);color:var(--good);margin-left:6px;vertical-align:1px}
+.pf-sort{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;background:var(--warning-bg);color:var(--warning);margin-left:6px;vertical-align:1px}
+.pf-g{font-size:13px;font-weight:650;margin:12px 0 4px}
+.pf-chips{font-size:13.5px;line-height:1.6;color:var(--text-primary)}
+.pf-chips button{color:var(--accent);font-weight:500}
+.pf-av{background:var(--warning-bg);color:var(--text-primary);border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.45;margin:8px 0}
+.pf-ok{display:inline-block;font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 8px;background:var(--good-bg);color:var(--good)}
+.pf-ko{display:inline-block;font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 8px;background:var(--neutral-bg);color:var(--text-secondary)}
+.st-tab{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px;font-variant-numeric:tabular-nums}
+.st-tab th{font-weight:600;color:var(--text-secondary);text-align:right;padding:4px 4px;font-size:12px}
+.st-tab td{text-align:right;padding:5px 4px;border-top:1px solid var(--border);white-space:nowrap}
+.st-tab th:first-child,.st-tab td:first-child{text-align:left}
+@media (min-width:900px){.pf-liste{columns:2;column-gap:28px}.pf-l{break-inside:avoid}}
 </style>
 </head>
 <body>
@@ -425,6 +455,7 @@ h1{font-size:28px}
 <section class="vue on" id="v-signaux">
   <div id="lundi"></div>
   <div class="brief" id="brief"></div>
+  <div id="portef"></div>
   <div class="seg" id="seg-v" role="tablist"><button data-v="opp" class="on">Opportunités</button><button data-v="surv">À surveiller</button><button data-v="eviter">À éviter</button></div>
   <div class="filtres" id="filtres"></div>
   <div id="liste"><div class="squelette"></div><div class="squelette"></div><div class="squelette"></div></div>
@@ -544,8 +575,42 @@ function tout(){
   const nOpp = n("opp"); $("#bdg-opp").style.display = nOpp ? "" : "none"; $("#bdg-opp").textContent = nOpp;
   const nouv = Object.values(D.fil||{}).flat().filter(a=>a.nouveau).length;
   $("#bdg-actus").style.display = nouv ? "" : "none"; $("#bdg-actus").textContent = nouv;
-  rendreLundi(); brief(); filtres(); signaux(); marches(); vueActifs("ETF"); vueActifs("Crypto"); vuePositions(); strategies(); infos();
+  rendreLundi(); brief(); rendrePortef(); filtres(); signaux(); marches(); vueActifs("ETF"); vueActifs("Crypto"); vuePositions(); strategies(); infos();
   if (etat.sel) ouvrir(etat.sel, true);
+}
+
+
+/* ------------------------------------------------------------------ portefeuilles du mois */
+etat.pfS = lire("pf_strat", "momentum"); etat.pfM = lire("pf_marche", null);
+function rendrePortef(){
+  const P = D.portefeuilles, el = $("#portef");
+  if (!P || !Object.keys(P).length) { el.innerHTML = ""; return; }
+  const ids = Object.keys(P).filter(id => D.strategies?.[id]);
+  if (!ids.includes(etat.pfS)) etat.pfS = ids[0];
+  const parM = P[etat.pfS] || {}, marches = Object.keys(parM);
+  if (!marches.includes(etat.pfM)) etat.pfM = marches.includes("Paris") ? "Paris" : marches[0];
+  const S = D.strategies[etat.pfS], b = parM[etat.pfM];
+  if (!b) { el.innerHTML = ""; return; }
+  const v = S.validation?.[etat.pfM], ref = v?.reference?.valid, val = v?.valid;
+  const fiche = tk => `${tk}~${etat.pfS}`;
+  const nomT = tk => D.prix?.[tk]?.[0] || tk;
+  const stat = (lib, x, r) => `<div><b class="${x!=null&&x>=0?"":"neg"}">${x==null?"–":pct(x,0)}</b>${lib}${r!=null?` · réf. ${pct(r,0)}`:""}</div>`;
+  el.innerHTML = `<div class="pf" id="ancre-pf"><div class="pf-t"><h2>Portefeuilles du mois</h2><span>rééquilibré le ${dateFr(b.date)}</span></div>
+    <div class="seg" id="pf-seg">${ids.map(id=>`<button data-v="${id}" class="${id===etat.pfS?"on":""}">${esc(D.strategies[id].nom)}</button>`).join("")}</div>
+    <div class="filtres"><div class="chips-f" id="pf-m">${marches.map(m=>`<button class="chip-f ${m===etat.pfM?"on":""}" data-v="${esc(m)}">${esc(m)}</button>`).join("")}</div></div>
+    <p class="pf-sous">${esc(S.court)} ${v ? (v.validee ? `<span class="pf-ok">Validée sur ce marché</span>` : `<span class="pf-ko">Non validée sur ce marché</span>`) : `<span class="pf-ko">Pas testée sur ce marché</span>`}</p>
+    ${val ? `<div class="pf-stats">${stat("par an 2019-2026", val.cagr, ref?.cagr)}${stat("pire baisse", val.max_dd, ref?.max_dd)}<div><b>${num(val.sharpe,2)}</b>Sharpe · réf. ${num(ref?.sharpe,2)}</div></div>` : ""}
+    ${!b.investi ? `<div class="pf-av"><b>En liquidités ce mois-ci</b> : l'indice était sous sa moyenne 200 jours à la fin du mois. La stratégie ne détient aucune action jusqu'au prochain rééquilibrage.</div>` : ""}
+    ${b.liste.length ? `<div class="pf-g">Les ${b.liste.length} actions à détenir jusqu'au ${dateFr(b.prochain)}</div><div class="pf-liste">${b.liste.map(e=>`<button class="pf-l" data-id="${esc(fiche(e.ticker))}"><span class="rg">${e.rang}</span>
+        <div class="r1"><b>${esc(e.nom)}${e.nouvelle?`<span class="pf-nv">Nouvelle</span>`:""}${!e.reste_apercu?`<span class="pf-sort">Pourrait sortir</span>`:""}</b><span class="tk">${esc(e.ticker)} · ${etat.pfS==="momentum_court"?`${pct(e.perf_1m,0)} sur 1 mois`:`${pct(e.perf_12m,0)} sur 1 an`}</span></div>
+        <div class="r2"><b class="${(e.depuis_reb||0)>=0?"pos":"neg"}">${pct(e.depuis_reb)}</b><span class="tk">depuis le ${dateFr(b.date)}</span></div></button>`).join("")}</div>` : ""}
+    ${b.sorties.length ? `<div class="pf-g">À vendre (sorties de la liste ce mois-ci)</div><div class="pf-chips">${b.sorties.map(x=>`<button data-id="t:${esc(x.ticker)}">${esc(x.nom)}</button>`).join(", ")}</div>` : ""}
+    ${b.apercu_entrees.length ? `<div class="pf-g">Si le mois finissait aujourd'hui, entreraient</div><div class="pf-chips">${b.apercu_entrees.map(x=>`<button data-id="${esc(fiche(x.ticker))}">${esc(x.nom)}</button>`).join(", ")}</div>` : ""}
+    <details class="plus"><summary>Comment l'utiliser</summary><p class="l-plan">${esc(S.sortie)} Chaque ligne pèse environ un dixième de la somme investie. Les achats et ventes se font une fois par mois, le premier jour de bourse du mois ; entre deux rééquilibrages, rien à faire. Avec Trade Republic (1 € par ordre), mieux vaut au moins 1 000 € par ligne pour que les frais restent sous 0,2 %.</p></details>
+  </div>`;
+  el.querySelectorAll("[data-id]").forEach(x => x.onclick = () => ouvrir(x.dataset.id));
+  $("#pf-seg").onclick = e => { const t=e.target.closest("button"); if(!t) return; etat.pfS=t.dataset.v; ecrire("pf_strat", etat.pfS); rendrePortef(); };
+  $("#pf-m").onclick = e => { const t=e.target.closest("button"); if(!t) return; etat.pfM=t.dataset.v; ecrire("pf_marche", etat.pfM); rendrePortef(); };
 }
 
 /* ------------------------------------------------------------------ liste du lundi */
@@ -562,8 +627,8 @@ function rendreLundi(){
   const ligne = e => {
     const v = e.ouverture ?? e.premarche, lib = e.ouverture!=null ? "à l'ouverture" : e.premarche!=null ? "pré-marché" : "";
     const a = (e.articles||[])[0];
-    const sig = e.ouverture!=null && e.sens>0 ? (e.signal_gap ? `<span class="l-sig">Signal Gap : ouverture au-dessus de +5 %${e.volume_x?` · volume ×${num(e.volume_x,1)}`:""}</span>`
-      : `<span class="l-sig non">${e.gap_valide?"Pas de signal Gap (ouverture sous +5 %)":"Marché sans règle Gap validée"}</span>`) : "";
+    const sig = e.ouverture!=null && e.sens>0 ? (e.signal_gap ? `<span class="l-sig">Ouverture au-dessus de +5 %${e.volume_x?` · volume ×${num(e.volume_x,1)}`:""}</span>`
+      : `<span class="l-sig non">Ouverture sous +5 %</span>`) : "";
     const cible = e.id || "t:"+e.ticker;
     return `<div class="l-el"><button class="l-tete" data-id="${esc(cible)}"><div class="r1"><b>${esc(e.nom)}</b>${e.verdict && GR.opp.includes(e.verdict)?` <span class="pill v-${e.verdict}">${VC[e.verdict]}</span>`:""}<span class="tk">${esc(e.ticker)} · ${esc(e.marche)} · clôture vendredi ${px(e.cloture,e)}</span></div>
       <div class="r2">${v!=null?`<span class="v ${v>=0?"pos":"neg"}">${pct(v)}</span><span class="tk">${lib}</span>`:`<span class="tk">${e.sens>0?"Bonne nouvelle":"Mauvaise nouvelle"}</span>`}</div></button>
@@ -934,33 +999,32 @@ function formVente(i){
 /* ------------------------------------------------------------------ stratégies */
 function strategies(){
   const S = D.strategies || {}, J = D.journal || [];
-  const ligne = (m, st) => `<div class="mk"><b>${m}</b>${st && st.n ? `<span>${st.n} trades</span><span>${Math.round(st.taux_reussite*100)} % gagnants</span><span class="${st.rendement_moyen>=0?"pos":"neg"}">${pct(st.rendement_moyen,2)} / trade</span><span>${pct(st.rendement_par_jour,2)} / jour</span>${st.facteur_profit!=null?`<span>facteur de profit ${num(st.facteur_profit,2)}</span>`:""}<span>~${num(st.duree_moy,0)} séances</span>` : `<span>pas assez de données</span>`}</div>`;
   const cartes = Object.values(S).map(s => {
     const r = s.reel || {}, on = !stratsOff.includes(s.id);
-    const nbSig = D.opportunites.filter(o=>o.strategie===s.id && GR.opp.includes(o.verdict_code)).length;
+    const lignes = Object.entries(s.validation||{}).map(([m,v]) => { const a=v.valid||{}, t=v.train||{}, rf=v.reference?.valid||{};
+      const p0 = x => x==null?"–":(x>0?"+":"")+Math.round(x*100);
+      return `<tr><td>${esc(m)}${v.validee?" ✓":""}</td><td class="${a.cagr>=0?"pos":"neg"}">${p0(a.cagr)}</td><td>${p0(rf.cagr)}</td><td class="neg">${p0(a.max_dd)}</td><td>${p0(rf.max_dd)}</td><td>${num(a.sharpe,2)}</td><td>${num(v.reference?.valid?.sharpe,2)}</td></tr>`; }).join("");
     return `<div class="st-c">
-      <div class="st-h"><div><h4>${esc(s.nom)}</h4><div class="tk">${esc(s.style)} · jusqu'à ${s.duree_max} séances · ${nbSig} opportunité(s) aujourd'hui</div>
-        ${(s.recommandee||[]).map(m=>`<span class="reco">Recommandée · ${m==="Paris"?"Paris":"US"}</span> `).join("")}
-      ${Object.entries(s.marches||{}).filter(([m,st])=>st.n>=30&&st.rendement_moyen<=0).map(([m])=>`<span class="reco" style="background:var(--critical-bg);color:var(--critical)">Non rentable · ${m}</span> `).join("")}</div>
+      <div class="st-h"><div><h4>${esc(s.nom)}</h4><div class="tk">${esc(s.style)} · ${s.taille||10} actions · rééquilibrage mensuel${s.filtre?" · filtre de marché":""}</div>
+        ${(s.recommandee||[]).map(m=>`<span class="reco">Validée · ${esc(m)}</span> `).join("")}</div>
         <label class="inter"><input type="checkbox" data-s="${s.id}" ${on?"checked":""}><span></span></label></div>
       <p class="p" style="margin:8px 0 0">${esc(s.court)}</p>
-      ${Object.keys(s.validation||{}).length?`<div class="sous">Validation longue : réglée sur 2011-2018, vérifiée sur 2019-2026</div>
-      ${Object.entries(s.validation).map(([m,v])=>{ const a=v.train||{}, b=v.valid||{}; return `<div class="mk"><b>${m}</b>${b.n?`<span class="${b.moy>0?"pos":"neg"}">${pct(b.moy,2)} / trade</span><span>${b.n} trades</span><span>${Math.round(b.reussite*100)} % gagnants</span><span>(2011-18 : <span class="${(a.moy||0)>0?"pos":"neg"}">${pct(a.moy,2)}</span>)</span>`:"<span>pas de trade</span>"}</div>`; }).join("")}`:""}
-      <div class="sous">Backtest sur 3 ans, frais déduits</div>
-      ${Object.entries(s.marches||{}).map(([m,st])=>ligne(m,st)).join("")}
+      ${lignes?`<div class="sous">Tournoi : 2019-2026 (validation), en face du panier de référence</div>
+      <table class="st-tab"><tr><th></th><th colspan="2">% par an</th><th colspan="2">Pire baisse %</th><th colspan="2">Sharpe</th></tr><tr><th>Marché</th><th>Strat.</th><th>Réf.</th><th>Strat.</th><th>Réf.</th><th>Strat.</th><th>Réf.</th></tr>${lignes}</table><p class="tk" style="margin:4px 0 0">2019-2026. ✓ : validée (bat la référence sur 2011-2018 et sur 2019-2026).</p>`:""}
       <div class="sous">Suivi réel${r.depuis?" depuis le "+dateFr(r.depuis):""}</div>
-      <div class="mk">${r.n?`<span>${r.n} clôturé(s)</span><span>${Math.round(r.taux_reussite*100)} % gagnants</span><span class="${r.rendement_moyen>=0?"pos":"neg"}">${pct(r.rendement_moyen,2)} / trade</span>`:`<span>aucun signal clôturé pour l'instant</span>`}<span>${r.en_cours||0} en cours</span></div>
-      <details class="plus"><summary>Comment elle fonctionne</summary><p class="p" style="margin-top:6px">${esc(s.description)}</p></details>
+      <div class="mk">${r.n?`<span>${r.n} mois-ligne clôturé(s)</span><span>${Math.round(r.taux_reussite*100)} % gagnants</span><span class="${r.rendement_moyen>=0?"pos":"neg"}">${pct(r.rendement_moyen,2)} / ligne</span>`:`<span>pas encore de mois complet suivi</span>`}${r.en_cours?`<span>${r.en_cours} en cours</span>`:""}</div>
+      <details class="plus"><summary>Comment elle fonctionne</summary><p class="p" style="margin-top:6px">${esc(s.description)}</p><p class="p">${esc(s.sortie)}</p>${s.reference?`<p class="tk">Source : ${esc(s.reference)}</p>`:""}</details>
     </div>`; }).join("");
-  const enCours = J.filter(e=>e.statut==="en_cours"||e.statut==="en_attente"), clos = J.filter(e=>!["en_cours","en_attente"].includes(e.statut)).slice().reverse();
-  const lj = e => `<div class="jr"><span>${esc(e.nom)} <span class="tk">${esc(nomStrat(e.strategie))} · ${dateFr(e.date_signal)}</span></span><span class="${(e.rendement||0)>=0?"pos":"neg"}">${e.statut==="en_attente"?"achat demain":pct(e.rendement)}${["objectif","stop","temps"].includes(e.statut)?` · ${{objectif:"objectif",stop:"stop",temps:"durée max"}[e.statut]}`:""}</span></div>`;
+  const enCours = J.filter(e=>(e.statut==="en_cours"||e.statut==="en_attente") && S[e.strategie]), clos = J.filter(e=>!["en_cours","en_attente"].includes(e.statut) && S[e.strategie]).slice().reverse();
+  const lj = e => `<div class="jr"><span>${esc(e.nom)} <span class="tk">${esc(nomStrat(e.strategie))} · ${dateFr(e.date_signal)}</span></span><span class="${(e.rendement||0)>=0?"pos":"neg"}">${e.statut==="en_attente"?"achat au prochain jour de bourse":pct(e.rendement)}</span></div>`;
   $("#v-strategies").innerHTML = `
-    <div class="bloc" style="margin-top:4px"><h3>Comment je les classe</h3>
-      ${Object.values(D.strategies||{}).every(s=>!(s.recommandee||[]).length)?`<p class="p" style="color:var(--critical);font-weight:600">Aucune stratégie n'est rentable après frais sur 3 ans pour l'instant : leurs signaux sont affichés à titre indicatif et ne sont jamais classés « Opportunité forte ».</p>`:""}
-      <p class="p" style="margin:0">Chaque stratégie est testée avec ses règles exactes sur environ 15 ans de cours, frais de ${num((D.global?.frais||0.003)*100,1)} % déduits par trade : réglage jugé sur 2011-2018, verdict sur 2019-2026, une période que le réglage n'a jamais vue. Elle n'est <b>validée</b> sur un marché que si elle gagne au moins 0,10 % par trade sur les deux périodes (marge de sécurité sur les frais). Le <b>suivi réel</b> mesure ensuite ce que deviennent les vrais signaux. Désactive une stratégie pour masquer ses signaux.</p></div>
+    <div class="bloc" style="margin-top:4px"><h3>Les 3 stratégies retenues</h3>
+      <p class="p">J'ai testé 9 stratégies tirées des publications (momentum, plus haut 52 semaines, cassures, gaps, RSI 2 de Connors, force de clôture, effet de fin de mois, rebond sur survente…) sur environ 15 ans de cours, dans le même simulateur : 10 lignes au plus, achat et vente à l'ouverture suivante, 0,3 % de frais par aller-retour. Réglages repris tels que publiés, verdict sur 2019-2026.</p>
+      <p class="p">Seules ces trois restent intéressantes. Les stratégies à signaux quotidiens (RSI 2, rebond, gap, cassure, force de clôture) ne survivent pas aux frais. <b>Validée</b> veut dire : à risque comparable, mieux que de garder toutes les actions du marché à parts égales, en rendement ou en pire baisse, sur les deux périodes.</p>
+      <p class="p" style="margin:0">Limite : l'univers est celui d'aujourd'hui (les entreprises disparues manquent), ce qui flatte le momentum. Les performances passées ne garantissent rien.</p></div>
     <div style="margin-top:12px">${cartes}</div>
-    ${enCours.length?`<div class="bloc"><h3>Signaux suivis en réel · en cours</h3>${enCours.slice().reverse().map(lj).join("")}</div>`:""}
-    ${clos.length?`<div class="bloc"><h3>Signaux suivis en réel · clôturés</h3>${clos.slice(0,25).map(lj).join("")}</div>`:""}`;
+    ${enCours.length?`<div class="bloc"><h3>Suivi réel · lignes en cours</h3>${enCours.slice().reverse().slice(0,40).map(lj).join("")}</div>`:""}
+    ${clos.length?`<div class="bloc"><h3>Suivi réel · lignes clôturées</h3>${clos.slice(0,25).map(lj).join("")}</div>`:""}`;
   $("#v-strategies").querySelectorAll(".inter input").forEach(inp => inp.onchange = () => {
     const id = inp.dataset.s; stratsOff = inp.checked ? stratsOff.filter(x=>x!==id) : [...new Set([...stratsOff, id])];
     ecrire("strats_off", stratsOff); tout();
@@ -979,14 +1043,14 @@ function infos(){
   $("#v-infos").innerHTML = `
     <div class="tiles">
       <div><div class="k">Actions analysées</div><div class="v">${m.nb_analysees}</div></div>
-      <div><div class="k">Signaux testés (3 ans)</div><div class="v">${g.n}</div></div>
+      <div><div class="k">Lignes en portefeuille</div><div class="v">${D.opportunites.filter(o=>o.statut==="confirme").length}</div></div>
     </div>
     ${S.length?`<div class="bloc"><h3>Sources de news · ${m.news_le||""}</h3><div class="src">${S.map(s=>`<div><span class="${s.ok?"ok":"ko"}">${esc(s.nom)}</span><span class="tk">${s.ok?`${s.articles} art. · ${age(s.age_min)}`:"sans réponse"}</span></div>`).join("")}</div></div>`:""}
     <div class="bloc"><h3>Sauvegarde de mes positions</h3>
       <p class="p">Tes positions et réglages restent sur ce téléphone. Copie-les régulièrement (Notes, mail…) pour pouvoir les restaurer.</p>
       <button class="btn sec" id="sauv">Copier ma sauvegarde</button><button class="btn sec" id="rest">Restaurer une sauvegarde</button></div>
     <div class="bloc"><h3>Comment lire l'app</h3>
-      <p class="p"><b>Opportunité</b> : signal confirmé aujourd'hui par une des stratégies actives. <b>À surveiller</b> : signal en formation, ou résultats imminents. <b>À éviter</b> : la baisse s'explique par une mauvaise nouvelle grave.</p>
+      <p class="p"><b>Opportunité</b> : action de la sélection du mois d'une stratégie validée sur son marché. <b>À surveiller</b> : sélection d'une stratégie non validée sur ce marché, ou action qui entrerait dans la liste à la fin du mois, ou résultats imminents. <b>À éviter</b> : mauvaise nouvelle grave.</p>
       <p class="p">Le <b>score /100</b> combine technique propre à la stratégie (40), gain/risque (10), historique (10), marché (10), fondamentaux et analystes (15), news (15).</p>
       <p class="p">Outil d'aide à la décision, pas un conseil en investissement. Lis toujours les articles avant d'agir.</p></div>
     <p class="p" style="text-align:center;margin-top:14px"><a href="ordinateur.html">Version ordinateur</a></p>`;
@@ -1026,9 +1090,12 @@ function ouvrir(id, silencieux){
     ${o.alertes.length?`<ul class="al">${o.alertes.map(a=>`<li>${esc(a)}</li>`).join("")}</ul>`:""}
     <div class="grille">
       <div><div class="k">Cours</div><div class="v">${px(o.cours,o)}</div><div class="s ${o.var_jour>=0?"pos":"neg"}">${pct(o.var_jour)} aujourd'hui</div></div>
-      <div><div class="k">Gain / risque</div><div class="v">${o.rr==null?"–":num(o.rr,2)}</div><div class="s">durée max ${o.duree_max||"–"} séances</div></div>
+      ${o.mensuelle ? `<div><div class="k">Place dans la sélection</div><div class="v">${o.rang?"n° "+o.rang:"–"}</div><div class="s">${o.statut==="confirme"?(o.nouvelle?"nouvelle ce mois-ci":"déjà là le mois dernier"):o.statut==="formation"?"entrerait fin du mois":"hors sélection"}</div></div>
+      <div><div class="k">Stop de sécurité</div><div class="v neg">${px(o.stop,o)}</div><div class="s">facultatif, ${r(o.stop)}</div></div>
+      <div><div class="k">Revente</div><div class="v" style="font-size:16px">au rééquilibrage</div><div class="s">si l'action sort de la liste</div></div>`
+      : `<div><div class="k">Gain / risque</div><div class="v">${o.rr==null?"–":num(o.rr,2)}</div><div class="s">durée max ${o.duree_max||"–"} séances</div></div>
       <div><div class="k">Stop ${o.statut==="aucun"?"indicatif":"suggéré"}</div><div class="v neg">${px(o.stop,o)}</div><div class="s">${r(o.stop)}</div></div>
-      <div><div class="k">Objectif ${o.statut==="aucun"?"indicatif":""}</div><div class="v pos">${px(o.objectif,o)}</div><div class="s">${r(o.objectif)}</div></div>
+      <div><div class="k">Objectif ${o.statut==="aucun"?"indicatif":""}</div><div class="v pos">${px(o.objectif,o)}</div><div class="s">${o.objectif==null?"–":r(o.objectif)}</div></div>`}
     </div>
     <div class="bloc"><h3>Graphique</h3>${controlesGraphe()}
       <div class="legend"><span><i style="background:var(--series-1)"></i>Cours</span><span><i style="background:var(--series-2)"></i>MM 20</span><span><i style="border-top:2px dashed var(--text-muted)"></i>MM 50</span><span><i style="background:var(--series-3)"></i>MM 200</span>${o.statut&&o.statut!=="aucun"?`<span><i style="border-top:2px dashed var(--critical)"></i>Stop</span><span><i style="border-top:2px dashed var(--good)"></i>Objectif</span>`:""}</div>

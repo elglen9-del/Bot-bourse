@@ -87,7 +87,7 @@ def calculer(fiche: dict, ctx: dict | None, rs: float | None, fond: dict | None,
     if j_div is not None and -5 <= j_div <= 0:
         al.append("Dividende détaché récemment : une partie de la baisse est mécanique")
     if ctx and ctx["regime"] == "baissier":
-        al.append("Marché global en tendance baissière : les rebonds sont moins fiables")
+        al.append("Marché global en tendance baissière : les stratégies de momentum y sont plus risquées")
     if fond and fond.get("vad_flottant") and fond["vad_flottant"] > 0.15:
         al.append(f"Ventes à découvert élevées ({fond['vad_flottant']*100:.0f} % du flottant)")
     note = ((fond or {}).get("sante") or {}).get("note")
@@ -103,6 +103,10 @@ def calculer(fiche: dict, ctx: dict | None, rs: float | None, fond: dict | None,
     if perdante and fiche["statut"] != "aucun":
         al.insert(0, f"Stratégie non rentable sur ce marché : {edge['rendement_moyen'] * 100:+.2f} % par trade "
                      f"en moyenne après frais ({edge.get('source', 'backtest')}, {edge['n']} trades). Signal à prendre avec prudence.")
+    elif non_validee and fiche["statut"] != "aucun" and edge.get("mensuelle"):
+        al.insert(0, "Stratégie pas encore testée sur ce marché (trop peu d'actions suivies)." if not edge.get("n") else
+                     "Stratégie non validée sur ce marché : sur 2011-2018 ou sur 2019-2026, elle n'a pas fait mieux que "
+                     "garder toutes les actions du marché à parts égales (ni en rendement, ni en pire baisse, à risque comparable).")
     elif non_validee and fiche["statut"] != "aucun":
         al.insert(0, "Stratégie non validée sur ce marché : elle n'a pas gagné au moins 0,10 % par trade à la fois sur 2011-2018 et sur 2019-2026.")
 
@@ -118,7 +122,10 @@ def calculer(fiche: dict, ctx: dict | None, rs: float | None, fond: dict | None,
     elif fiche["statut"] == "confirme":
         v, code = "Opportunité", "opportunite"
     elif fiche["statut"] == "formation":
-        detail = {"rebond": "retournement pas encore confirmé", "cassure": "proche de son plus haut",
+        detail = {"momentum": "pourrait entrer dans la liste à la fin du mois",
+                  "plus_haut": "pourrait entrer dans la liste à la fin du mois",
+                  "momentum_court": "pourrait entrer dans la liste à la fin du mois",
+                  "rebond": "retournement pas encore confirmé", "cassure": "proche de son plus haut",
                   "pullback": "reprise pas encore confirmée", "rsi2": "repli pas encore assez marqué",
                   "gap": "bond récent, le point d'entrée idéal est passé"}.get(fiche.get("strategie"), "signal en formation")
         v, code = f"À surveiller ({detail})", "surveiller"

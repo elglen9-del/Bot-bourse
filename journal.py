@@ -52,7 +52,9 @@ def enregistrer(journal: list[dict], fiches: list[dict]) -> int:
         journal.append({
             "id": f["id"], "ticker": f["ticker"], "nom": f["nom"], "marche": f["marche"],
             "strategie": f["strategie"], "date_signal": f["date"], "cours_signal": f["cours"],
-            "stop_signal": f["stop"], "objectif_signal": f["objectif"], "duree_max": f["duree_max"],
+            # portefeuilles mensuels : comme dans le tournoi, ni stop ni objectif, revente au rééquilibrage
+            "stop_signal": 0 if f.get("mensuelle") else f["stop"], "objectif_signal": f["objectif"],
+            "duree_max": f["duree_max"],
             "sortie_mm5": f.get("sortie_mm5", False), "sortie_sous_mm10": f.get("sortie_sous_mm10", False),
             "score": f.get("score"), "verdict": f.get("verdict_code"), "statut": "en_attente",
         })
@@ -73,8 +75,10 @@ def mettre_a_jour(journal: list[dict], donnees: dict[str, pd.DataFrame]) -> None
             continue
         entree = float(apres["Open"].iloc[0])
         decal = entree - e["cours_signal"]
-        stop, objectif = e["stop_signal"] + decal, e["objectif_signal"] + decal
-        e.update({"entree": round(entree, 4), "stop": round(stop, 4), "objectif": round(objectif, 4),
+        stop = e["stop_signal"] + decal if e["stop_signal"] else -np.inf
+        objectif = e["objectif_signal"] + decal if e.get("objectif_signal") is not None else np.inf
+        e.update({"entree": round(entree, 4), "stop": round(stop, 4) if np.isfinite(stop) else None,
+                  "objectif": round(objectif, 4) if np.isfinite(objectif) else None,
                   "date_entree": str(apres.index[0].date())})
         sma5 = df["Close"].rolling(5).mean()
         sma10 = df["Close"].rolling(10).mean()

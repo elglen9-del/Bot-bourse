@@ -68,6 +68,8 @@ def evenements(resultats: list[dict], cle_titre) -> list[dict]:
                 "titre": f"Mauvaise nouvelle · {nom}",
                 "message": f"{s['titre_grave']}\nVerdict : {r['verdict']}",
             })
+        if r.get("mensuelle"):      # portefeuilles mensuels : une notification groupée au rééquilibrage
+            continue
         if r["verdict_code"] == "forte":
             ev.append({
                 "cle": f"forte:{r['id']}:{r['date']}", "ticker": r["id"], "priorite": 4, "tags": ["chart_with_upwards_trend"],
@@ -109,6 +111,28 @@ def evenements_actifs(actifs: list[dict]) -> list[dict]:
     return ev
 
 
+def evenements_portefeuilles(portefeuilles: dict | None, strategies: dict | None = None) -> list[dict]:
+    """Une notification par stratégie à chaque rééquilibrage mensuel : achats et ventes par marché."""
+    from strategie import STRATEGIES
+    ev = []
+    for sid, par_m in (portefeuilles or {}).items():
+        lignes, date = [], None
+        for m, b in sorted(par_m.items()):
+            noms = {e["ticker"]: e["nom"] for e in b.get("liste", [])}
+            ach = [noms.get(t, t) for t in b.get("entrees", [])]
+            ven = [x["nom"] for x in b.get("sorties", [])]
+            if not (ach or ven):
+                continue
+            date = b["date"]
+            ok = ((strategies or {}).get(sid, {}).get("validation", {}).get(m, {}) or {}).get("validee")
+            lignes.append(f"{m}{'' if ok else ' (non validée)'} : " + (f"acheter {', '.join(ach[:6])}" if ach else "")
+                          + (" ; " if ach and ven else "") + (f"vendre {', '.join(ven[:6])}" if ven else ""))
+        if lignes:
+            ev.append({"cle": f"reb:{sid}:{date}", "ticker": "", "priorite": 4, "tags": ["calendar"],
+                       "titre": f"Rééquilibrage du mois · {STRATEGIES[sid].nom}", "message": "\n".join(lignes)})
+    return ev
+
+
 def evenements_lundi(lundi: dict | None) -> list[dict]:
     """Deux rappels le lundi : la liste à 7 h 30 (avant Trade Republic / l'Europe),
     puis le pré-marché US vers 14 h 30 (avant Wall Street)."""
@@ -134,12 +158,12 @@ def evenements_lundi(lundi: dict | None) -> list[dict]:
     if h >= 14 and us:
         ev.append({"cle": f"lundi-premarche-{jour}", "ticker": "lundi", "priorite": 4, "tags": ["chart_with_upwards_trend"],
                    "titre": f"Wall Street ouvre à 15 h 30 : {len(us)} action(s) bougent fort en pré-marché",
-                   "message": ", ".join(fmt(e) for e in us[:5]) + ". Signal Gap si l'ouverture tient au-dessus de +5 % avec du volume."})
+                   "message": ", ".join(fmt(e) for e in us[:5]) + ". À surveiller à l'ouverture, pas un signal d'achat en soi."})
     return ev
 
 
 def notifier(resultats: list[dict], cle_titre, url_app: str | None = None, actifs: list[dict] | None = None,
-             lundi: dict | None = None) -> int:
+             lundi: dict | None = None, portefeuilles: dict | None = None, strategies: dict | None = None) -> int:
     """Envoie les événements jamais notifiés. Renvoie le nombre de notifications envoyées."""
     if not os.environ.get("NTFY_TOPIC"):
         return 0
@@ -150,11 +174,11 @@ def notifier(resultats: list[dict], cle_titre, url_app: str | None = None, actif
         deja = {}
     maintenant = time.time()
     deja = {k: t for k, t in deja.items() if maintenant - t < 5 * 86400}
-    nouveaux = [e for e in evenements(resultats, cle_titre) + evenements_actifs(actifs) + evenements_lundi(lundi) if e["cle"] not in deja]
+    nouveaux = [e for e in evenements(resultats, cle_titre) + evenements_actifs(actifs) + evenements_lundi(lundi) + evenements_portefeuilles(portefeuilles, strategies) if e["cle"] not in deja]
     nouveaux.sort(key=lambda e: -e["priorite"])
     envoyes = 0
     for e in nouveaux[:MAX_PAR_PASSAGE]:
-        clic = f"{url_app}#{quote(e['ticker'])}" if url_app else None
+        clic = (f"{url_app}#{quote(e['ticker'])}" if e["ticker"] else url_app) if url_app else None
         if envoyer(e["titre"], e["message"], e["tags"], e["priorite"], clic):
             envoyes += 1
             deja[e["cle"]] = maintenant

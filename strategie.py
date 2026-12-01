@@ -300,7 +300,68 @@ class Gap(Strategie):
                 "Le cours a tenu son gain dans la séance (clôture dans la moitié haute)"]
 
 
-STRATEGIES: dict[str, Strategie] = {s.id: s for s in (Gap(), Rsi2(), Rebond(), Cassure(), Pullback())}
+# Anciennes stratégies à signaux quotidiens : gardées pour la recherche, retirées du bot
+# (tournoi de décembre 2026 : aucune ne survit aux frais en portefeuille).
+ANCIENNES: dict[str, Strategie] = {s.id: s for s in (Gap(), Rsi2(), Rebond(), Cassure(), Pullback())}
+
+
+# ----------------------------------------------------------------------------- portefeuilles mensuels
+class Mensuelle(Strategie):
+    """Stratégie de classement : chaque fin de mois, les `taille` meilleures actions d'un marché.
+    Le classement se fait sur tout le marché à la fois (voir portefeuilles.py), pas action par action."""
+    mensuelle = True
+    duree_max = 21           # environ un mois de bourse, jusqu'au rééquilibrage suivant
+    taille = 10
+    filtre = False           # True : liquidités quand l'indice est sous sa moyenne 200 jours
+    sortie = ("Pas de stop ni d'objectif dans la stratégie testée : chaque fin de mois, on revend les actions "
+              "sorties de la liste et on achète les nouvelles. Stop de sécurité facultatif à -15 %.")
+    reference = ""
+
+    def niveaux(self, d):
+        return d["Close"] * 0.85, None
+
+    def technique(self, df):
+        return {}
+
+    def infos(self) -> dict:
+        return {**super().infos(), "mensuelle": True, "taille": self.taille, "filtre": self.filtre,
+                "reference": self.reference}
+
+
+class Momentum12(Mensuelle):
+    id, nom, style = "momentum", "Momentum 12 mois", "Momentum (moyen terme)"
+    court = "Chaque mois, les 10 actions qui ont le plus monté sur 12 mois."
+    description = ("Les actions qui ont le plus monté sur les 12 derniers mois (en ignorant le dernier mois, qui a "
+                   "tendance à se retourner) continuent en moyenne de surperformer pendant les mois suivants. "
+                   "C'est l'anomalie la plus étudiée et la plus robuste de la finance : elle existe sur presque tous "
+                   "les marchés depuis plus d'un siècle. Contrepartie : des baisses brutales quand le marché se "
+                   "retourne après une crise.")
+    reference = "Jegadeesh et Titman (1993), Asness, Moskowitz et Pedersen (2013)"
+
+
+class ProcheHaut(Mensuelle):
+    id, nom, style = "plus_haut", "Proche du plus haut 52 semaines", "Momentum prudent"
+    court = "Chaque mois, les 10 actions les plus proches de leur plus haut d'un an, seulement en marché haussier."
+    description = ("Les investisseurs hésitent à acheter une action proche de son plus haut de l'année (effet "
+                   "d'ancrage) : les bonnes nouvelles y sont intégrées lentement et le cours continue de monter. "
+                   "Le filtre de marché (indice au-dessus de sa moyenne 200 jours, sinon liquidités) coupe les "
+                   "grosses baisses : c'est la stratégie la moins risquée du tournoi.")
+    reference = "George et Hwang (2004) ; filtre de marché : Daniel et Moskowitz (2016)"
+    filtre = True
+
+
+class MomentumCourt(Mensuelle):
+    id, nom, style = "momentum_court", "Momentum court terme", "Momentum (court terme)"
+    court = "Chaque mois, les 10 meilleures actions du mois parmi celles au volume anormalement élevé."
+    description = ("Sur un mois, les actions très échangées qui ont monté continuent de monter (l'information "
+                   "derrière le volume n'est pas encore intégrée), alors que les actions peu échangées se "
+                   "retournent. On garde donc seulement les titres dont le volume du mois est parmi les 20 % "
+                   "les plus élevés par rapport à leur moyenne annuelle.")
+    reference = "Medhat et Schmeling (2021)"
+
+
+STRATEGIES: dict[str, Strategie] = {s.id: s for s in (Momentum12(), ProcheHaut(), MomentumCourt())}
+TOURNOI = {"momentum": "momentum_12_1", "plus_haut": "proche_plus_haut+filtre", "momentum_court": "momentum_court"}
 
 
 # ----------------------------------------------------------------------------- backtest
@@ -380,7 +441,7 @@ def analyser_action(ticker: str, df: pd.DataFrame, forcer: bool = False, regime:
     base["Regime"] = (regime.reindex(base.index, method="ffill").fillna(False).astype(bool)
                       if regime is not None else True)
     fiches, trades = [], {}
-    for sid, strat in STRATEGIES.items():
+    for sid, strat in ANCIENNES.items():
         d_s = strat.signaux(base.copy())
         trades[sid] = backtest(d_s, strat)
         d = d_s.iloc[-1]
@@ -388,7 +449,7 @@ def analyser_action(ticker: str, df: pd.DataFrame, forcer: bool = False, regime:
         if confirme or formation:
             fiches.append(_fiche(ticker, d_s, strat, "confirme" if confirme else "formation", trades[sid]))
     if forcer and not fiches:
-        strat = STRATEGIES["rebond"]
+        strat = ANCIENNES["rebond"]
         fiches.append(_fiche(ticker, strat.signaux(base.copy()), strat, "aucun", trades["rebond"]))
     return fiches, trades
 
@@ -397,7 +458,7 @@ def _fiche(ticker, df, strat: Strategie, statut, trades) -> dict:
     d = df.iloc[-1]
     stop, objectif = strat.niveaux(d)
     risque = d["Close"] - stop
-    rr = (objectif - d["Close"]) / risque if risque > 0 else None
+    rr = (objectif - d["Close"]) / risque if risque > 0 and objectif is not None else None
     hist = stats_trades(trades)
     pire = float(df["Close"].pct_change().iloc[-5:].min())
     alertes = []
@@ -407,7 +468,7 @@ def _fiche(ticker, df, strat: Strategie, statut, trades) -> dict:
         alertes.append("Sous la moyenne 200 jours : tendance de fond baissière")
     if d["Vol_ratio"] < 0.7:
         alertes.append("Volume faible aujourd'hui")
-    if hist["n"] < 3:
+    if hist["n"] < 3 and not getattr(strat, "mensuelle", False):
         alertes.append("Peu d'historique de signaux de cette stratégie sur cette action")
     g = df.iloc[-130:]
     serie = lambda col: [None if pd.isna(v) else round(float(v), 4) for v in g[col]]
@@ -428,7 +489,7 @@ def _fiche(ticker, df, strat: Strategie, statut, trades) -> dict:
         "vol_ratio": round(float(d["Vol_ratio"]), 2),
         "atr_pct": float(d["ATR14"] / d["Close"]),
         "stop": round(float(stop), 4),
-        "objectif": round(float(objectif), 4),
+        "objectif": None if objectif is None else round(float(objectif), 4),
         "rr": None if rr is None or rr != rr else round(float(rr), 2),
         "duree_max": strat.duree_max,
         "sortie": strat.sortie,
@@ -447,7 +508,46 @@ def _fiche(ticker, df, strat: Strategie, statut, trades) -> dict:
 
 
 # ----------------------------------------------------------------------------- classement
-def classement(trades: dict[tuple[str, str], list[dict]], validation: dict | None = None) -> dict:
+def classement(trades, validation: dict | None = None) -> dict:
+    """Résultats du tournoi (recherche, ~15 ans, frais compris) pour chaque stratégie retenue et chaque marché.
+
+    Une stratégie est « validée » sur un marché si, sur l'entraînement (2011-2018) ET sur la validation
+    (2019 →), son Sharpe n'est pas inférieur de plus de 0,10 à celui du panier de référence (toutes les
+    actions à parts égales) ET elle fait mieux que lui soit en rendement, soit en pire baisse (10 points
+    de moins au moins). On recommande, par marché, la validée au meilleur Sharpe de validation."""
+    t = (validation or {}).get("tournoi", {})
+    out = {sid: {**s.infos(), "marches": {}, "validation": {}, "recommandee": [],
+                 "date_validation": t.get("date")} for sid, s in STRATEGIES.items()}
+    for m, bloc in (t.get("marches") or {}).items():
+        ref = bloc.get("reference", {})
+        meilleure, crit = None, -9.0
+        for sid in STRATEGIES:
+            st = (bloc.get("strategies") or {}).get(TOURNOI[sid])
+            if not st or not st.get("train") or not st.get("valid"):
+                continue
+            ok = True
+            for per in ("train", "valid"):
+                a_, r_ = st[per], ref.get(per) or {}
+                if not r_:
+                    ok = False
+                    continue
+                sharpe_ok = (a_.get("sharpe") or 0) >= (r_.get("sharpe") or 0) - 0.10
+                mieux = (a_.get("cagr") or 0) >= (r_.get("cagr") or 0) or (a_.get("max_dd") or -1) >= (r_.get("max_dd") or -1) + 0.10
+                ok &= sharpe_ok and mieux
+            tv = st.get("trades_valid") or {}
+            out[sid]["validation"][m] = {**st, "reference": ref, "indice": bloc.get("indice"), "validee": ok,
+                                         "train": st["train"], "valid": st["valid"]}
+            out[sid]["validation"][m].pop("courbe", None)
+            out[sid]["marches"][m] = {"n": tv.get("n", 0), "taux_reussite": tv.get("reussite"),
+                                      "rendement_moyen": tv.get("moy"), "duree_moy": tv.get("duree")}
+            if ok and (st["valid"].get("sharpe") or 0) > crit:
+                meilleure, crit = sid, st["valid"]["sharpe"]
+        if meilleure:
+            out[meilleure]["recommandee"].append(m)
+    return out
+
+
+def classement_ancien(trades: dict[tuple[str, str], list[dict]], validation: dict | None = None) -> dict:
     """Statistiques par stratégie et par marché, et recommandation.
 
     Avec les résultats de la recherche (recherche_resultats.json, règles exactes sur ~15 ans) :
@@ -458,10 +558,10 @@ def classement(trades: dict[tuple[str, str], list[dict]], validation: dict | Non
     marches = sorted({m for _, m in trades})
     val = (validation or {}).get("bot", {})
     out = {sid: {**s.infos(), "marches": {}, "validation": {}, "recommandee": [],
-                 "date_validation": (validation or {}).get("date")} for sid, s in STRATEGIES.items()}
+                 "date_validation": (validation or {}).get("date")} for sid, s in ANCIENNES.items()}
     for m in marches:
         meilleure, score_m = None, 0.0
-        for sid in STRATEGIES:
+        for sid in ANCIENNES:
             st = stats_trades(trades.get((sid, m), []))
             out[sid]["marches"][m] = st
             v = val.get(sid, {}).get(m)
@@ -484,9 +584,16 @@ def classement(trades: dict[tuple[str, str], list[dict]], validation: dict | Non
 
 
 def rentabilite(classe: dict, sid: str, marche: str) -> dict | None:
-    """{"n", "rendement_moyen"} de référence pour juger une stratégie sur un marché :
-    la validation longue si elle existe, sinon le backtest 3 ans."""
+    """{"n", "rendement_moyen", "validee"} de référence pour juger une stratégie sur un marché."""
     s = classe.get(sid, {})
+    if s.get("mensuelle"):
+        v = s.get("validation", {}).get(marche)
+        if not v:
+            return {"n": 0, "rendement_moyen": None, "source": "non testée sur ce marché", "validee": False,
+                    "mensuelle": True}
+        tv = v.get("trades_valid") or {}
+        return {"n": tv.get("n", 0), "rendement_moyen": tv.get("moy"), "source": "tournoi 2019-2026",
+                "validee": bool(v.get("validee")), "mensuelle": True}
     vv = s.get("validation", {}).get(marche, {})
     v, t = vv.get("valid"), vv.get("train", {})
     if v and v.get("n"):
@@ -503,3 +610,40 @@ def stats_globales(trades: dict[tuple[str, str], list[dict]]) -> dict:
     s = stats_trades([t for ts in trades.values() for t in ts])
     s["frais"] = FRAIS_ALLER_RETOUR
     return s
+
+
+def fiche_portefeuille(ticker: str, df: pd.DataFrame, strat: "Mensuelle", statut: str, rang: int,
+                       pourquoi: list[str], hist: dict | None = None) -> dict | None:
+    """Fiche d'une action sélectionnée par un portefeuille mensuel (statut confirme : dans la liste
+    du mois ; formation : entrerait dans la liste si le mois finissait aujourd'hui)."""
+    df = df.dropna(subset=["Open", "High", "Low", "Close"])
+    if len(df) < 220:
+        return None
+    base = ajouter_indicateurs(df)
+    base["SMA5"] = base["Close"].rolling(5).mean()
+    base["Setup"] = False
+    f = _fiche(ticker, base, strat, statut, [])
+    d = base.iloc[-1]
+    f["technique_parts"] = {"Rang dans la sélection": [round(1 - (rang - 1) / max(strat.taille, 1), 3), 25],
+                            "Tendance de fond (au-dessus de la MM200)": [1.0 if d["Close"] > d["SMA200"] else 0.0, 15]}
+    f["pourquoi"] = pourquoi
+    f["rang"] = rang
+    f["mensuelle"] = True
+    if hist:
+        f["historique"] = hist
+    return f
+
+
+def fiche_neutre(ticker: str, df: pd.DataFrame) -> dict | None:
+    """Fiche sans signal, pour une action de la liste de suivi."""
+    df = df.dropna(subset=["Open", "High", "Low", "Close"])
+    if len(df) < 220:
+        return None
+    base = ajouter_indicateurs(df)
+    base["SMA5"] = base["Close"].rolling(5).mean()
+    base["Setup"] = False
+    f = _fiche(ticker, base, STRATEGIES["momentum"], "aucun", [])
+    f["technique_parts"] = {"Tendance de fond (au-dessus de la MM200)": [1.0 if base["Close"].iloc[-1] > base["SMA200"].iloc[-1] else 0.0, 40]}
+    f["pourquoi"] = ["Action de ta liste de suivi : aucune des stratégies retenues ne la sélectionne ce mois-ci"]
+    f["mensuelle"] = True
+    return f
