@@ -35,7 +35,7 @@ import score
 import journal as jr
 import lundi as ld
 from strategie import STRATEGIES, classement, fiche_neutre, rentabilite, stats_globales
-import portefeuilles as pf
+import ecran as ec
 from univers import CRYPTO, DEVISES, ETF, MARCHES, construire_univers
 
 ICI = Path(__file__).resolve().parent
@@ -447,6 +447,7 @@ def preparer(args) -> dict:
                     "cours": round(float(d["Close"].iloc[-1]), 4),
                     "var_jour": float(d["Close"].iloc[-1] / d["Close"].iloc[-2] - 1),
                     "var_5j": float(d["Close"].iloc[-1] / d["Close"].iloc[-6] - 1),
+                    "var_10j": float(d["Close"].iloc[-1] / d["Close"].iloc[-11] - 1),
                     "gap_max": float((cinq["Open"] / prev.iloc[-5:] - 1).max()),
                     "vol_max": float(cinq["Volume"].max() / vm) if vm else None,
                     "liquide": valeur >= 5e6,
@@ -454,39 +455,39 @@ def preparer(args) -> dict:
         except Exception:  # noqa: BLE001
             pass
 
-    # ---- les 3 stratégies retenues : portefeuilles mensuels (classement sur tout le marché)
-    actions = {tk: v for tk, v in univers.items() if tk in donnees}
+    # ---- écran de suivi (toutes les actions) ; fiches détaillées pour la liste de suivi
     try:
-        portefeuilles, fiches = pf.calculer(donnees, actions, fd.INDICES, validation)
+        tableau = ec.construire(donnees, {tk: v for tk, v in univers.items() if tk in donnees}, demo=args.demo)
+        print(f"    Écran de suivi : {len(tableau['lignes'])} actions ({round(time.time() - debut)} s)")
     except Exception as e:  # noqa: BLE001
-        print(f"  ! portefeuilles : {e}")
-        portefeuilles, fiches = {}, []
-    deja = {f["ticker"] for f in fiches}
+        print(f"  ! écran : {e}")
+        tableau = None
+    fiches = []
     for tk in suivi:
-        if tk in donnees and tk not in deja:
+        if tk in donnees:
             f = fiche_neutre(tk, donnees[tk])
             if f:
                 f.update(univers.get(tk, {"nom": tk, "marche": "?"}))
                 fiches.append(f)
     for fiche in fiches:
         idx = fd.INDICES.get(fiche["marche"])
-        fiche["suivi"] = fiche["ticker"] in suivi
+        fiche["suivi"] = True
         fiche["_rs"] = fd.force_relative(donnees[fiche["ticker"]], donnees[idx]) if idx in donnees else None
         candidats.append(fiche)
-    print(f"    {sum(f['statut'] == 'confirme' for f in candidats)} actions en portefeuille, "
-          f"{sum(f['statut'] == 'formation' for f in candidats)} entrées possibles ({round(time.time() - debut)} s)")
 
     liq = [r for r in radar if r["liquide"] and r["var_5j"] == r["var_5j"]]
     hausses = sorted(liq, key=lambda r: -r["var_5j"])[:20]
     baisses = sorted(liq, key=lambda r: r["var_5j"])[:15]
     hausses_j = sorted(liq, key=lambda r: -r["var_jour"])[:20]
     baisses_j = sorted(liq, key=lambda r: r["var_jour"])[:15]
+    hausses_2s = sorted(liq, key=lambda r: -r["var_10j"])[:20]
     journal = jr.charger(None if args.demo else os.environ.get("APP_URL"))
     jr.mettre_a_jour(journal, donnees)
     return {
-        "candidats": candidats, "ctx": ctx_marches, "global": stats_globales(trades), "portefeuilles": portefeuilles,
+        "candidats": candidats, "ctx": ctx_marches, "global": stats_globales(trades), "ecran": tableau,
         "strategies": classement(trades, validation), "prix": prix,
-        "radar": {"hausses": hausses, "baisses": baisses, "hausses_j": hausses_j, "baisses_j": baisses_j}, "actifs": actifs,
+        "radar": {"hausses": hausses, "baisses": baisses, "hausses_j": hausses_j, "baisses_j": baisses_j,
+                  "hausses_2s": hausses_2s}, "actifs": actifs,
         "recherche_actifs": {k: v for k, v in ((validation or {}).get("actifs") or {}).items() if k in ("rotation", "date")}, "journal": journal, "donnees": donnees,
         "nb_analysees": len(donnees) - len(indices) - sum(len(v) for v in actifs.values()), "scan_le": datetime.now(),
     }
@@ -524,9 +525,9 @@ def publier(etat: dict, args) -> Path:
     uniques = list({f["ticker"]: f for f in candidats}.values())   # une seule recherche par action
     deja = {f["ticker"] for f in uniques}
     radar = copy.deepcopy(etat.get("radar", {"hausses": [], "baisses": []}))
-    for k in ("hausses_j", "baisses_j"):
+    for k in ("hausses_j", "baisses_j", "hausses_2s"):
         radar.setdefault(k, [])
-    tous_radar = radar["hausses"] + radar["baisses"] + radar["hausses_j"] + radar["baisses_j"]
+    tous_radar = radar["hausses"] + radar["baisses"] + radar["hausses_j"] + radar["baisses_j"] + radar["hausses_2s"]
     radar_tk = list({r["ticker"]: r for r in tous_radar if r["ticker"] not in deja}.values())
 
     def news_seules(r):
@@ -653,7 +654,7 @@ def publier(etat: dict, args) -> Path:
     payload = {
         "opportunites": resultats, "global": etat["global"], "marches": etat["ctx"], "fil": fil,
         "poids": score.POIDS, "sources": sources, "strategies": strategies, "prix": etat["prix"],
-        "devises": DEVISES, "radar": radar, "lundi": liste_lundi, "portefeuilles": etat.get("portefeuilles"), "actifs": actifs, "recherche_actifs": etat.get("recherche_actifs"),
+        "devises": DEVISES, "radar": radar, "lundi": liste_lundi, "ecran": etat.get("ecran"), "actifs": actifs, "recherche_actifs": etat.get("recherche_actifs"),
         "journal": [e for e in journal if e["statut"] in ("en_attente", "en_cours")][-60:]
                    + [e for e in journal if e["statut"] not in ("en_attente", "en_cours")][-40:],
         "meta": {
@@ -686,7 +687,7 @@ def publier(etat: dict, args) -> Path:
             json.dumps(nettoyer({"entrees": journal}), ensure_ascii=False), encoding="utf-8")
     if not args.demo and not args.maintenant:   # pas de notification pendant un test à date simulée
         n = notif.notifier(resultats, nw._cle, os.environ.get("APP_URL"), actifs["ETF"] + actifs["Crypto"], liste_lundi,
-                            etat.get("portefeuilles"), strategies)
+                            None, strategies, etat.get("ecran"), radar)
         if n:
             print(f"  {n} notification(s) envoyée(s) sur l'iPhone")
 

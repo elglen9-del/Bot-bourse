@@ -133,6 +133,39 @@ def evenements_portefeuilles(portefeuilles: dict | None, strategies: dict | None
     return ev
 
 
+def evenements_resume(ecran: dict | None, radar: dict | None, maintenant: datetime | None = None) -> list[dict]:
+    """Deux points par jour de semaine : le résumé du matin (8 h) et l'ouverture de Wall Street (15 h 45)."""
+    from zoneinfo import ZoneInfo
+    if not ecran:
+        return []
+    t = (maintenant or datetime.now(ZoneInfo("Europe/Paris"))).astimezone(ZoneInfo("Europe/Paris"))
+    if t.weekday() > 4:
+        return []
+    h, jour = t.hour + t.minute / 60, t.date().isoformat()
+    C = {c: i for i, c in enumerate(ecran["cols"])}
+    L = [r for r in ecran["lignes"] if r[C["liq"]]]
+    pc = lambda x: format(x * 100, "+.0f").replace("-", "−") + " %"
+    ev = []
+    if 8 <= h < 12:
+        top = sorted([r for r in L if r[C["p5"]] is not None], key=lambda r: -r[C["p5"]])[:5]
+        noms = {r["ticker"]: r["nom"] for k in ("hausses", "hausses_2s") for r in (radar or {}).get(k, [])}
+        nh = sum(r[C["nh"]] for r in L)
+        if top:
+            ev.append({"cle": f"resume-{jour}", "ticker": "", "priorite": 3, "tags": ["coffee"],
+                       "titre": "Ce matin : les plus fortes hausses sur 1 semaine",
+                       "message": ", ".join(f"{noms.get(r[0], r[0])} {pc(r[C['p5']])}" for r in top)
+                                  + f". {nh} action(s) à un nouveau plus haut d'un an hier."})
+    if h >= 15.75:
+        us = [r for r in (radar or {}).get("hausses_j", []) + (radar or {}).get("baisses_j", [])
+              if r.get("marche") == "US" and abs(r.get("var_jour") or 0) >= 0.05]
+        us.sort(key=lambda r: -abs(r["var_jour"]))
+        if us:
+            ev.append({"cle": f"ouverture-us-{jour}", "ticker": "", "priorite": 3, "tags": ["bell"],
+                       "titre": f"Wall Street : {len(us)} action(s) bougent de plus de 5 %",
+                       "message": ", ".join(f"{r['nom']} {pc(r['var_jour'])}" for r in us[:6])})
+    return ev
+
+
 def evenements_lundi(lundi: dict | None) -> list[dict]:
     """Deux rappels le lundi : la liste à 7 h 30 (avant Trade Republic / l'Europe),
     puis le pré-marché US vers 14 h 30 (avant Wall Street)."""
@@ -163,7 +196,8 @@ def evenements_lundi(lundi: dict | None) -> list[dict]:
 
 
 def notifier(resultats: list[dict], cle_titre, url_app: str | None = None, actifs: list[dict] | None = None,
-             lundi: dict | None = None, portefeuilles: dict | None = None, strategies: dict | None = None) -> int:
+             lundi: dict | None = None, portefeuilles: dict | None = None, strategies: dict | None = None,
+             ecran: dict | None = None, radar: dict | None = None) -> int:
     """Envoie les événements jamais notifiés. Renvoie le nombre de notifications envoyées."""
     if not os.environ.get("NTFY_TOPIC"):
         return 0
@@ -174,7 +208,7 @@ def notifier(resultats: list[dict], cle_titre, url_app: str | None = None, actif
         deja = {}
     maintenant = time.time()
     deja = {k: t for k, t in deja.items() if maintenant - t < 5 * 86400}
-    nouveaux = [e for e in evenements(resultats, cle_titre) + evenements_actifs(actifs) + evenements_lundi(lundi) + evenements_portefeuilles(portefeuilles, strategies) if e["cle"] not in deja]
+    nouveaux = [e for e in evenements(resultats, cle_titre) + evenements_actifs(actifs) + evenements_lundi(lundi) + evenements_portefeuilles(portefeuilles, strategies) + evenements_resume(ecran, radar) if e["cle"] not in deja]
     nouveaux.sort(key=lambda e: -e["priorite"])
     envoyes = 0
     for e in nouveaux[:MAX_PAR_PASSAGE]:
