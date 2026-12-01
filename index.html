@@ -276,6 +276,34 @@ h1{font-size:28px}
 .brief-actif .b-titre{font-size:20px}
 .brief-actif .b-ligne span{color:var(--sur-nuit);font-size:13.5px}
 #plus{margin:4px 0 8px}
+
+/* ---------- ETF et crypto ---------- */
+.chaleur{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:2px 0 14px}
+.tuile{border-radius:10px;padding:8px 6px;display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-height:52px;color:var(--text-primary);text-align:left}
+.tuile b{color:var(--text-primary);font-size:12.5px;font-weight:700;letter-spacing:.01em}
+.tuile span{font-size:13px;font-variant-numeric:tabular-nums;font-weight:600}
+.filtres-2{justify-content:space-between}
+.filtres-2 .chips-f{flex:1}
+.carte-actif{align-items:center;gap:10px}
+.mono{flex:none;width:40px;height:40px;border-radius:12px;background:var(--surface-2);display:grid;place-items:center;font-size:11.5px;font-weight:800;letter-spacing:.02em;color:var(--text-secondary);font-family:var(--rond)}
+.gros-mono{width:52px;height:52px;border-radius:15px;font-size:14px}
+.c-spark{flex:none;opacity:.95}
+.carte-actif .c1{min-width:0;flex:1}
+.carte-actif .pill{white-space:normal;line-height:1.3}
+.carte-actif .nm{font-size:15px}
+.sig-on{background:var(--good-bg);color:var(--good)}
+.sig-off{background:var(--neutral-bg);color:var(--text-secondary)}
+.tete-actif{display:flex;gap:12px;align-items:center}
+.prix-hero{margin:12px 0 10px;font-variant-numeric:tabular-nums}
+.prix-hero .gros{font-size:30px;font-weight:700}
+.etat-sig{padding:10px 12px;border-radius:12px;background:var(--neutral-bg);color:var(--text-secondary);font-size:14px}
+.etat-sig.on{background:var(--good-bg);color:var(--good)}
+.perfs>div{border:0}
+.perfs .k{color:var(--text-primary);opacity:.72}
+.carte-actif .c2 .c-spark{margin-top:4px;display:flex;justify-content:flex-end}
+.tri-ligne{flex-direction:row;align-items:baseline;gap:4px}
+.entete h3 .tk{font-weight:400}
+@media (max-width:360px){.chaleur{grid-template-columns:repeat(3,1fr)}.c-spark{display:none}}
 </style>
 </head>
 <body>
@@ -515,50 +543,114 @@ function marches(){
 /* ------------------------------------------------------------------ ETF et crypto */
 const PERIODES = {var_jour:"1 jour", perf_1s:"1 sem.", perf_1m:"1 mois", perf_3m:"3 mois", perf_1a:"1 an", perf_ytd:"Depuis janv."};
 const TEND = {"haussière":"good", "baissière":"critical", "neutre":"neutral"};
+const TRIS_ACTIFS = {perf:"Performance", nom:"Nom", vol:"Volatilité", rsi:"RSI"};
+const fA = {ETF:{cat:"tous", tend:"tous", sig:"tous", tri:"perf"}, Crypto:{cat:"tous", tend:"tous", sig:"tous", tri:"perf"}};
+function teinte(v, echelle){
+  if (v == null) return "var(--surface-2)";
+  const k = Math.min(1, Math.abs(v) / echelle), pctMix = Math.round(12 + k * 58);
+  return `color-mix(in srgb, var(${v >= 0 ? "--good" : "--critical"}) ${pctMix}%, var(--surface-1))`;
+}
+function spark(vals, l=72, h=26){
+  const v = (vals||[]).filter(x=>x!=null); if (v.length < 2) return "";
+  const lo = Math.min(...v), hi = Math.max(...v), y = x => h - 2 - (x-lo)/((hi-lo)||1)*(h-4);
+  const d = v.map((x,i)=>`${i?"L":"M"}${(i/(v.length-1)*l).toFixed(1)},${y(x).toFixed(1)}`).join("");
+  const col = v[v.length-1] >= v[0] ? "var(--good)" : "var(--critical)";
+  return `<svg class="spark" viewBox="0 0 ${l} ${h}" width="${l}" height="${h}" aria-hidden="true"><path d="${d}" fill="none" stroke="${col}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+}
+function pillSignal(a){
+  const s = a.signal; if (!s || s.investi == null) return "";
+  const depuis = s.depuis ? ` depuis le ${dateFr(s.depuis)}` : "";
+  const gain = s.investi && s.prix_depuis ? ` (${pct(a.cours/s.prix_depuis-1,0)})` : "";
+  const d2 = s.depuis ? ` depuis ${dateFr(s.depuis)}` : "";
+  if (a.type === "ETF") return s.investi ? `<span class="pill sig-on">Au-dessus MM200${d2}</span>` : `<span class="pill sig-off">Sous MM200${d2}</span>`;
+  if (!s.valide) return "";
+  return s.investi ? `<span class="pill sig-on">${s.change_aujourdhui?"Signal d'achat aujourd'hui":"Investi"+depuis+gain}</span>`
+                   : `<span class="pill sig-off">${s.change_aujourdhui?"Signal de vente aujourd'hui":"En liquidités"+depuis}</span>`;
+}
 function carteActif(a){
-  const v = a[etat.per], n = (a.news||[])[0], fort = Math.abs(a.var_jour) >= (a.type==="Crypto" ? 0.03 : 0.012);
-  const rsi = a.rsi14 < 30 ? `<span class="pill n-negatif">Survendu (RSI ${num(a.rsi14,0)})</span>` : a.rsi14 > 70 ? `<span class="pill n-positif">Suracheté (RSI ${num(a.rsi14,0)})</span>` : "";
-  return `<button class="carte" data-id="a:${esc(a.ticker)}">
-    <div class="c1"><div class="nm">${esc(a.nom)}</div><div class="strat-l"><span class="tk">${a.ticker}</span></div>
-      <div class="lig"><span class="pill" style="background:var(--${TEND[a.tendance]}-bg, var(--neutral-bg));color:var(--${TEND[a.tendance]})">Tendance ${a.tendance}</span>${rsi}</div>
-      ${fort && n ? `<div class="raison">${esc(n.titre)}</div>` : ""}</div>
-    <div class="c2"><div class="px ${v>=0?"pos":"neg"} gros">${pct(v)}</div><div class="tk">${PERIODES[etat.per]}</div><div class="var">${px(a.cours,a)}</div></div></button>`;
+  const v = a[etat.per];
+  const rsi = a.rsi14 < 30 ? `<span class="pill n-negatif">Survendu</span>` : a.rsi14 > 70 ? `<span class="pill n-positif">Suracheté</span>` : "";
+  const val = a.type==="Crypto" && a.signal?.valide ? `<span class="pill v-forte">Règle validée</span>` : "";
+  return `<button class="carte carte-actif" data-id="a:${esc(a.ticker)}">
+    <div class="mono">${esc((a.sym||a.ticker).slice(0,4))}</div>
+    <div class="c1"><div class="nm">${esc(a.nom)}</div><div class="strat-l"><span class="tk">${esc(a.cat||"")}${a.type==="ETF"?" · "+(a.marche==="ETF Paris"?"Paris":"US"):""}</span></div>
+      <div class="lig">${pillSignal(a)}${val}${rsi}</div></div>
+    <div class="c2"><div class="px ${v>=0?"pos":"neg"} gros">${pct(v)}</div><div class="var">${px(a.cours,a)}</div><div class="c-spark">${spark(a.spark, 64, 20)}</div></div></button>`;
 }
 function vueActifs(type){
-  const el = $(type==="Crypto" ? "#v-crypto" : "#v-etf"), A0 = (D.actifs||{})[type] || [];
+  const el = $(type==="Crypto" ? "#v-crypto" : "#v-etf"), A0 = (D.actifs||{})[type] || [], f = fA[type];
   if (!A0.length) { el.innerHTML = `<div class="vide">Pas encore de données ${type==="Crypto"?"crypto":"ETF"}.<br>Elles apparaîtront au prochain passage du bot.</div>`; return; }
-  const marchesEtf = [...new Set(A0.map(a=>a.marche))];
-  const A = A0.filter(a => type==="Crypto" || etat.etfm==="tous" || a.marche===etat.etfm)
-              .slice().sort((x,y)=>(y[etat.per]??-9)-(x[etat.per]??-9));
-  const hausse = A0.filter(a=>a.var_jour>0).length, ref = type==="Crypto" ? A0.find(a=>a.ticker==="BTC-EUR") : A0.find(a=>a.ticker==="CW8.PA") || A0[0];
-  const resume = ref ? `<div class="brief brief-actif"><p class="b-titre">${esc(ref.nom)} ${pct(ref.var_jour)} aujourd'hui</p>
-      <p class="b-sous">${hausse} sur ${A0.length} en hausse sur la journée. ${type==="Crypto"?"Les cryptos cotent 7 jours sur 7 : mises à jour aussi le week-end.":"Cours de clôture ou en séance, avec 15 minutes de retard."}</p>
-      ${(ref.news||[]).slice(0,1).map(n=>`<button class="b-ligne" data-id="a:${esc(ref.ticker)}"><span>${esc(n.titre)}</span></button>`).join("")}</div>` : "";
-  el.innerHTML = resume
-    + `<div class="filtres"><div class="chips-f">${Object.entries(PERIODES).map(([k,v])=>`<button class="chip-f ${etat.per===k?"on":""}" data-per="${k}">${v}</button>`).join("")}</div></div>`
-    + (type==="ETF" ? `<div class="filtres"><div class="chips-f">${["tous",...marchesEtf].map(m=>`<button class="chip-f ${etat.etfm===m?"on":""}" data-em="${m}">${m==="tous"?"Tous les ETF":m==="ETF Paris"?"Cotés à Paris (€)":"Américains ($)"}</button>`).join("")}</div></div>` : "")
-    + A.map(carteActif).join("")
-    + `<p class="p note">${type==="Crypto"?"Suivi uniquement : les stratégies du bot ne sont pas testées sur les cryptos, très volatiles.":"Suivi uniquement : les stratégies du bot ne sont pas appliquées aux ETF."}</p>`;
-  el.querySelectorAll("[data-per]").forEach(b => b.onclick = () => { etat.per = b.dataset.per; ecrire("per", etat.per); vueActifs("ETF"); vueActifs("Crypto"); });
-  el.querySelectorAll("[data-em]").forEach(b => b.onclick = () => { etat.etfm = b.dataset.em; vueActifs("ETF"); });
+  const cats = [...new Set(A0.map(a=>a.cat).filter(Boolean))];
+  const A = A0.filter(a => (f.cat==="tous"||a.cat===f.cat) && (f.tend==="tous"||a.tendance===f.tend)
+      && (f.sig==="tous"||(f.sig==="investi")===!!a.signal?.investi));
+  const cle = {perf:a=>-(a[etat.per]??-9), nom:a=>a.nom.toLowerCase(), vol:a=>-(a.volatilite||0), rsi:a=>a.rsi14}[f.tri];
+  A.sort((x,y)=>{ const p=cle(x), q=cle(y); return p<q?-1:p>q?1:0; });
+  const vals = A0.map(a=>Math.abs(a[etat.per]||0)).sort((x,y)=>x-y), echelle = Math.max(vals[Math.floor(vals.length*0.85)]||0.01, 0.005);
+  const hausse = A0.filter(a=>(a[etat.per]||0)>0).length;
+  const moy = A0.reduce((s,a)=>s+(a[etat.per]||0),0)/A0.length;
+  // encadré du haut
+  let tete;
+  if (type==="Crypto") {
+    const val = A0.filter(a=>a.signal?.valide), on = val.filter(a=>a.signal.investi), auj = A0.filter(a=>a.signal?.change_aujourdhui && a.signal?.valide);
+    tete = `<p class="b-titre">${auj.length?`${auj.length} changement${auj.length>1?"s":""} de signal aujourd'hui`:`${on.length} sur ${val.length} crypto${val.length>1?"s":""} à règle validée en position`}</p>
+      <p class="b-sous">Moyenne ${PERIODES[etat.per].toLowerCase()} : ${pct(moy)} · ${hausse} sur ${A0.length} en hausse. Cotations 7 jours sur 7.</p>
+      ${on.map(a=>`<button class="b-ligne" data-id="a:${esc(a.ticker)}"><span>${esc(a.nom)} · ${esc(a.signal.nom)}</span><b class="pos-c2">Investi${a.signal.prix_depuis?" "+pct(a.cours/a.signal.prix_depuis-1,0):""}</b></button>`).join("")}
+      ${val.length>on.length?`<div class="b-ixs"><span>En liquidités : ${val.filter(a=>!a.signal.investi).map(a=>esc(a.sym||a.nom)).join(", ")}</span></div>`:""}`;
+  } else {
+    const ref = A0.find(a=>a.ticker==="CW8.PA") || A0[0], ref2 = A0.find(a=>a.ticker==="ESE.PA");
+    tete = `<p class="b-titre">${esc(ref.nom)} ${pct(ref[etat.per])}${etat.per==="var_jour"?" aujourd'hui":" sur "+PERIODES[etat.per].toLowerCase()}</p>
+      <p class="b-sous">${hausse} ETF sur ${A0.length} en hausse sur la période${ref2?` · S&P 500 (PEA) ${pct(ref2[etat.per])}`:""}.</p>
+      <div class="b-ixs">${["Monde","États-Unis","Technologie","Émergents","Or et obligations"].map(c=>{ const g=A0.filter(a=>a.cat===c); if(!g.length) return ""; const m=g.reduce((s,a)=>s+(a[etat.per]||0),0)/g.length; return `<span class="b-ix">${c} <b class="${m>=0?"pos-c2":"neg-c2"}">${pct(m)}</b></span>`; }).join("")}</div>`;
+  }
+  const chips = (cle2, opts, courant) => `<div class="chips-f">${opts.map(([k,v])=>`<button class="chip-f ${courant===k?"on":""}" data-f="${cle2}" data-v="${esc(k)}">${esc(v)}</button>`).join("")}</div>`;
+  el.innerHTML = `<div class="brief">${tete}</div>
+    <div class="filtres">${chips("per", Object.entries(PERIODES), etat.per)}</div>
+    <div class="chaleur">${A0.slice().sort((x,y)=>(y[etat.per]??-9)-(x[etat.per]??-9)).map(a=>`<button class="tuile" data-id="a:${esc(a.ticker)}" style="background:${teinte(a[etat.per], echelle)}"><b>${esc((a.sym||a.ticker).slice(0,6))}</b><span>${pct(a[etat.per])}</span></button>`).join("")}</div>
+    <div class="filtres">${chips("cat", [["tous", type==="Crypto"?"Toutes":"Tous"], ...cats.map(c=>[c,c])], f.cat)}</div>
+    <div class="filtres">${chips("tend", [["tous","Toute tendance"],["haussière","Haussières"],["baissière","Baissières"]], f.tend)}</div>
+    ${type==="Crypto"?`<div class="filtres">${chips("sig", [["tous","Tous les signaux"],["investi","Investi"],["liquidites","En liquidités"]], f.sig)}</div>`:""}
+    <div class="entete"><h3>${A.length} ${type==="Crypto"?"crypto"+(A.length>1?"s":""):"ETF"} <span class="tk">· ${PERIODES[etat.per]}</span></h3>
+      <label class="tri tri-ligne">Trier par <select data-tri>${Object.entries(TRIS_ACTIFS).map(([k,v])=>`<option value="${k}" ${f.tri===k?"selected":""}>${v}</option>`).join("")}</select></label></div>
+    ${A.map(carteActif).join("") || `<div class="vide">Aucun résultat avec ces filtres.<br><button class="lien" data-raz>Retirer les filtres</button></div>`}
+    ${noteRecherche(type)}`;
+  el.querySelectorAll("[data-f]").forEach(b => b.onclick = () => {
+    if (b.dataset.f==="per") { etat.per = b.dataset.v; ecrire("per", etat.per); vueActifs("ETF"); vueActifs("Crypto"); return; }
+    f[b.dataset.f] = b.dataset.v; vueActifs(type); });
+  const st = el.querySelector("[data-tri]"); st.onchange = () => { f.tri = st.value; vueActifs(type); };
+  const rz = el.querySelector("[data-raz]"); if (rz) rz.onclick = () => { Object.assign(f, {cat:"tous", tend:"tous", sig:"tous"}); vueActifs(type); };
   el.querySelectorAll("[data-id]").forEach(b => b.onclick = () => ouvrir(b.dataset.id));
   el.querySelectorAll(".chip-f.on").forEach(c => c.scrollIntoView({inline:"nearest", block:"nearest"}));
+}
+function noteRecherche(type){
+  if (type==="Crypto") return `<details class="bloc pli"><summary>Ce que dit la recherche</summary>
+    <p class="p">Testée sur 2021-2026 après réglage sur les années précédentes, la règle <b>cassure 20/10 jours</b> (acheter quand le cours dépasse son plus haut de 20 jours, vendre sous son plus bas de 10 jours) a fait mieux que garder pour Ethereum, XRP, Cardano et Dogecoin, avec des chutes moins profondes. Pour BNB, c'est le filtre de la moyenne 50 jours. Pour Bitcoin, aucune règle n'a fait mieux que garder.</p>
+    <p class="p">Même avec ces règles, les pertes temporaires ont dépassé 50 % : n'y mets que de l'argent que tu peux te permettre de voir fondre. La rotation entre cryptos n'a pas fait mieux que le panier à parts égales.</p></details>`;
+  return `<details class="bloc pli"><summary>Ce que dit la recherche</summary>
+    <p class="p">Sur 2019-2026, <b>garder ses ETF</b> a rapporté davantage que toutes les règles de tendance testées (moyennes mobiles, cassures) et que la rotation entre ETF. Les règles réduisent parfois fortement les chutes (S&P 500 PEA : pire baisse −11 % au lieu de −34 % avec la cassure 20/10) mais en divisant presque le rendement par deux.</p>
+    <p class="p">Le signal affiché (filtre de la moyenne 200 jours) sert donc d'indicateur de tendance et de protection, pas de signal d'achat. Pour du long terme, investir régulièrement et garder reste la méthode qui a le mieux marché.</p></details>`;
 }
 function trouverActif(t){ return [...(D.actifs?.ETF||[]), ...(D.actifs?.Crypto||[])].find(a=>a.ticker===t); }
 function ficheActif(a, silencieux){
   etat.sel = "a:"+a.ticker;
   if (!silencieux && location.hash !== "#"+encodeURIComponent(etat.sel)) history.pushState(null, "", "#"+encodeURIComponent(etat.sel));
   const o = {id:etat.sel, ticker:a.ticker, nom:a.nom, marche:a.marche, cours:a.cours, var_jour:a.var_jour, statut:"aucun"};
+  const s = a.signal || {}, stt = s.stats || {};
+  const ligneStat = (nom, x) => x && x.cagr!=null ? `<tr><td>${nom}</td><td class="${x.cagr>=0?"pos":"neg"}">${pct(x.cagr,1)}</td><td class="neg">${pct(x.max_dd,0)}</td><td>${num(x.sharpe,2)}</td></tr>` : "";
   etoile();
-  $("#fc").innerHTML = `<h2>${esc(a.nom)}</h2><div class="meta">${a.ticker}, ${a.type==="Crypto"?"crypto en euros":a.marche}. Données du ${new Date(a.date).toLocaleDateString("fr-FR")}</div>
-    <div class="verdict" style="background:var(--${TEND[a.tendance]}-bg, var(--neutral-bg));color:var(--${TEND[a.tendance]})"><span>Tendance ${a.tendance}</span><span class="tk">RSI ${num(a.rsi14,0)}</span></div>
+  $("#fc").innerHTML = `<div class="tete-actif"><div class="mono gros-mono">${esc((a.sym||a.ticker).slice(0,4))}</div><div><h2>${esc(a.nom)}</h2><div class="meta">${a.ticker} · ${esc(a.cat||"")} · ${a.type==="Crypto"?"en euros":a.marche}</div></div></div>
+    <div class="prix-hero"><span class="gros">${px(a.cours,a)}</span> <span class="${a.var_jour>=0?"pos":"neg"}">${pct(a.var_jour)} aujourd'hui</span></div>
     ${a.note?`<ul class="al"><li>${esc(a.note)}</li></ul>`:""}
-    <div class="grille"><div><div class="k">Cours</div><div class="v">${px(a.cours,a)}</div><div class="s ${a.var_jour>=0?"pos":"neg"}">${pct(a.var_jour)} aujourd'hui</div></div>
-      <div><div class="k">Sous son plus haut d'un an</div><div class="v">${pct(a.ecart_plus_haut)}</div><div class="s">volatilité ${pct(a.volatilite,0).replace("+","")} par an</div></div></div>
-    <div class="perfs">${Object.entries(PERIODES).map(([k,v])=>`<div><div class="k">${v}</div><div class="v ${(a[k]||0)>=0?"pos":"neg"}">${pct(a[k])}</div></div>`).join("")}</div>
+    <div class="perfs">${Object.entries(PERIODES).map(([k,v])=>`<div style="background:${teinte(a[k], (k==="var_jour"?0.03:k==="perf_1s"?0.06:0.2) * 1.6)}"><div class="k">${v}</div><div class="v">${pct(a[k])}</div></div>`).join("")}</div>
     <div class="bloc"><h3>Graphique</h3>${controlesGraphe()}
       <div class="legend"><span><i style="background:var(--series-1)"></i>Cours</span><span><i style="background:var(--series-2)"></i>MM 20</span><span><i style="border-top:2px dashed var(--text-muted)"></i>MM 50</span><span><i style="background:var(--series-3)"></i>MM 200</span></div>
       <div class="chart" id="ch"><p class="p">Chargement…</p></div><div class="tk" id="g-perf" style="margin-top:4px"></div></div>
+    ${s.nom?`<div class="bloc"><h3>${a.type==="Crypto"?"Stratégie":"Indicateur de tendance"} : ${esc(s.nom)}</h3>
+      <div class="etat-sig ${s.investi?"on":""}"><b>${s.investi?"Investi":"En liquidités"}</b>${s.depuis?` depuis le ${new Date(s.depuis).toLocaleDateString("fr-FR")}${s.prix_depuis?` (à ${px(s.prix_depuis,a)}, ${pct(a.cours/s.prix_depuis-1)} depuis)`:""}`:""}</div>
+      <p class="p" style="margin:8px 0 6px">${esc(s.description)}.</p>
+      ${stt.regle?`<table class="tbl"><tr><th>Depuis ${stt.depuis?stt.depuis.slice(0,4):""}</th><th>Par an</th><th>Pire baisse</th><th>Sharpe</th></tr>${ligneStat(esc(s.nom), stt.regle)}${ligneStat("Garder", stt.conserver)}</table>`:""}
+      <p class="p" style="margin:8px 0 0;font-size:12.5px">${a.type==="Crypto" ? (s.valide ? "Règle validée : elle a fait mieux que garder, avec des chutes moins profondes, sur la période de test." : s.teste ? "Règle non validée pour cette crypto : elle n'a pas fait mieux que garder sur la période de test." : "Historique trop court pour valider une règle.") : "Sur 2019-2026, garder l'ETF a fait mieux que suivre ce filtre : à utiliser comme indicateur de tendance."}</p></div>`:""}
+    <div class="grille"><div><div class="k">Tendance</div><div class="v" style="color:var(--${TEND[a.tendance]})">${a.tendance[0].toUpperCase()+a.tendance.slice(1)}</div><div class="s">RSI 14 : ${num(a.rsi14,0)}</div></div>
+      <div><div class="k">Sous son plus haut d'un an</div><div class="v">${pct(a.ecart_plus_haut)}</div><div class="s">volatilité ${pct(a.volatilite,0).replace("+","")} par an</div></div></div>
     ${(a.news||[]).length?`<div class="bloc"><h3>Ce qui fait bouger ${a.type==="Crypto"?"le cours":"ce marché"}</h3><ul class="nl">${listeNews(a.news)}</ul></div>`:""}`;
   barreAction(o); brancherControles(o);
   $("#fiche").classList.add("on"); $("#fiche").setAttribute("aria-hidden","false");

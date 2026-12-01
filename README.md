@@ -89,8 +89,15 @@ recommander (ou écarter) chaque stratégie par marché.
 Deux onglets séparés dans l'app : une sélection d'ETF (cotés à Paris en euros, dont des ETF
 éligibles au PEA, et des ETF américains en suivi seulement) et 10 cryptos cotées en euros
 (Bitcoin, Ethereum, Solana…). Performances sur 1 jour à 1 an, tendance, RSI, volatilité,
-graphique et news. Listes modifiables dans `univers.py` (`ETF`, `CRYPTO`). Les cryptos sont
-mises à jour aussi le week-end (toutes les 3 h). Les stratégies du bot ne s'y appliquent pas.
+graphique et news, carte de chaleur, filtres par catégorie, tendance et signal. Listes modifiables
+dans `univers.py` (`ETF`, `CRYPTO`). Les cryptos sont mises à jour aussi le week-end (toutes les 3 h).
+
+Laboratoire dédié (`recherche_actifs.py`, workflow Recherche avec « actifs ») : filtres de tendance
+(MM50/100/200, croisement), cassure 20/10 jours et rotation, réglés avant 2019 (ETF) ou 2021 (crypto)
+et jugés après. Résultat : pour les ETF, garder a fait mieux que toutes les règles (elles réduisent les
+chutes mais coûtent du rendement) ; pour les cryptos, la cassure 20/10 a fait mieux que garder pour
+Ethereum, XRP, Cardano et Dogecoin, et le filtre MM50 pour BNB. Notification à chaque changement de
+signal d'une crypto à règle validée.
 
 ## Radar de la semaine
 

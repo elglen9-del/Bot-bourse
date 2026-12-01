@@ -93,7 +93,22 @@ def evenements(resultats: list[dict], cle_titre) -> list[dict]:
     return ev
 
 
-def notifier(resultats: list[dict], cle_titre, url_app: str | None = None) -> int:
+def evenements_actifs(actifs: list[dict]) -> list[dict]:
+    """Changement de signal d'une crypto dont la règle est validée par la recherche."""
+    ev = []
+    for a in actifs or []:
+        s = a.get("signal") or {}
+        if a.get("type") != "Crypto" or not s.get("valide") or not s.get("change_aujourdhui"):
+            continue
+        achat = s.get("investi")
+        ev.append({"cle": f"actif:{a['ticker']}:{s.get('depuis')}:{int(bool(achat))}", "ticker": "a:" + a["ticker"],
+                   "priorite": 4, "tags": ["chart_with_upwards_trend" if achat else "chart_with_downwards_trend"],
+                   "titre": f"{a['nom']} · signal {'d’achat' if achat else 'de vente'} ({s['nom']})",
+                   "message": f"Cours {a['cours']:,.2f} € ({a['var_jour'] * 100:+.1f} % aujourd'hui). {s['description']}.".replace(",", " ")})
+    return ev
+
+
+def notifier(resultats: list[dict], cle_titre, url_app: str | None = None, actifs: list[dict] | None = None) -> int:
     """Envoie les événements jamais notifiés. Renvoie le nombre de notifications envoyées."""
     if not os.environ.get("NTFY_TOPIC"):
         return 0
@@ -104,7 +119,7 @@ def notifier(resultats: list[dict], cle_titre, url_app: str | None = None) -> in
         deja = {}
     maintenant = time.time()
     deja = {k: t for k, t in deja.items() if maintenant - t < 5 * 86400}
-    nouveaux = [e for e in evenements(resultats, cle_titre) if e["cle"] not in deja]
+    nouveaux = [e for e in evenements(resultats, cle_titre) + evenements_actifs(actifs) if e["cle"] not in deja]
     nouveaux.sort(key=lambda e: -e["priorite"])
     envoyes = 0
     for e in nouveaux[:MAX_PAR_PASSAGE]:

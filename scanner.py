@@ -248,8 +248,27 @@ def ecrire_site(payload: dict, dossier: Path):
     ecrire_dashboard(payload, dossier / "ordinateur.html")
 
 
-def mesures_actif(tk: str, info: dict, df: pd.DataFrame) -> dict | None:
-    """Performances, tendance et indicateurs d'un ETF ou d'une crypto."""
+def signal_actif(tk: str, classe: str, c: pd.Series, validation: dict | None) -> dict:
+    """État de la stratégie de tendance de l'actif (règle validée par la recherche si possible)."""
+    import strategies_actifs as sa
+    pa = ((validation or {}).get("actifs") or {}).get("par_actif", {}).get(tk)
+    if classe == "Crypto":
+        regle = pa["regle"] if pa else "cassure"
+    else:
+        regle = "mm200"          # ETF : filtre de protection classique, affiché à titre indicatif
+    etat = sa.etat_actuel(c, regle)
+    st = {}
+    if pa:
+        st = {"regle": (pa.get("regles") or {}).get(regle, {}).get("valid"),
+              "conserver": (pa.get("regles") or {}).get("conserver", {}).get("valid"),
+              "depuis": pa.get("coupure")}
+    valide = bool(pa and pa.get("plus_sur") and pa.get("regle") == regle)
+    return {"regle": regle, "nom": sa.NOMS[regle], "description": sa.REGLES[regle], **etat,
+            "valide": valide, "teste": bool(pa), "stats": st}
+
+
+def mesures_actif(tk: str, info: dict, df: pd.DataFrame, validation: dict | None = None) -> dict | None:
+    """Performances, tendance, indicateurs et signal d'un ETF ou d'une crypto."""
     from indicateurs import rsi
     d = df.dropna(subset=["Close"])
     if len(d) < 60:
@@ -278,6 +297,9 @@ def mesures_actif(tk: str, info: dict, df: pd.DataFrame) -> dict | None:
         "ecart_plus_haut": float(der / c.iloc[-365:].max() - 1),
         "haut": round(float(d["High"].iloc[-1]), 6), "bas": round(float(d["Low"].iloc[-1]), 6),
         "sma5": round(float(c.iloc[-5:].mean()), 6),
+        "cat": info.get("cat"), "sym": info.get("sym"),
+        "signal": signal_actif(tk, "Crypto" if crypto else "ETF", c, validation),
+        "spark": [round(float(v), 6) for v in c.iloc[-90:].iloc[::3]],
         "note": ("ETF américain, affiché pour le suivi : un particulier européen ne peut généralement pas "
                  "l'acheter (pas de document d'information clé). Des équivalents européens existent."
                  if info["marche"] == "ETF US" else None),
@@ -331,12 +353,13 @@ def preparer(args) -> dict:
             ix = donnees[idx]["Close"].dropna()
             regimes[m] = ix > ix.rolling(200).mean()
     actifs = {"ETF": [], "Crypto": []}
+    validation = charger_validation()
     for tk, df in donnees.items():
         if tk in indices:
             continue
         if tk in actifs_def and tk not in univers:
             try:
-                a = mesures_actif(tk, actifs_def[tk], df)
+                a = mesures_actif(tk, actifs_def[tk], df, validation)
                 if a:
                     actifs["Crypto" if a["marche"] == "Crypto" else "ETF"].append(a)
                     prix[tk] = [a["nom"], a["marche"], a["cours"], a["var_jour"], a["haut"], a["bas"], a["date"], a["sma5"]]
@@ -395,8 +418,9 @@ def preparer(args) -> dict:
     jr.mettre_a_jour(journal, donnees)
     return {
         "candidats": candidats, "ctx": ctx_marches, "global": stats_globales(trades),
-        "strategies": classement(trades, charger_validation()), "prix": prix,
-        "radar": {"hausses": hausses, "baisses": baisses}, "actifs": actifs, "journal": journal, "donnees": donnees,
+        "strategies": classement(trades, validation), "prix": prix,
+        "radar": {"hausses": hausses, "baisses": baisses}, "actifs": actifs,
+        "recherche_actifs": {k: v for k, v in ((validation or {}).get("actifs") or {}).items() if k in ("rotation", "date")}, "journal": journal, "donnees": donnees,
         "nb_analysees": len(donnees) - len(indices) - sum(len(v) for v in actifs.values()), "scan_le": datetime.now(),
     }
 
@@ -548,7 +572,7 @@ def publier(etat: dict, args) -> Path:
     payload = {
         "opportunites": resultats, "global": etat["global"], "marches": etat["ctx"], "fil": fil,
         "poids": score.POIDS, "sources": sources, "strategies": strategies, "prix": etat["prix"],
-        "devises": DEVISES, "radar": radar, "actifs": actifs,
+        "devises": DEVISES, "radar": radar, "actifs": actifs, "recherche_actifs": etat.get("recherche_actifs"),
         "journal": [e for e in journal if e["statut"] in ("en_attente", "en_cours")][-60:]
                    + [e for e in journal if e["statut"] not in ("en_attente", "en_cours")][-40:],
         "meta": {
@@ -570,7 +594,7 @@ def publier(etat: dict, args) -> Path:
         (Path(args.site) / "journal.json").write_text(
             json.dumps(nettoyer({"entrees": journal}), ensure_ascii=False), encoding="utf-8")
     if not args.demo:
-        n = notif.notifier(resultats, nw._cle, os.environ.get("APP_URL"))
+        n = notif.notifier(resultats, nw._cle, os.environ.get("APP_URL"), actifs["ETF"] + actifs["Crypto"])
         if n:
             print(f"  {n} notification(s) envoyée(s) sur l'iPhone")
 
