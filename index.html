@@ -997,7 +997,8 @@ function etoile(){
 const HIST = {};
 const nomFichier = t => t.replace(/[^A-Za-z0-9.\-]/g, "_");
 let vue = lire("vue_graphe", {h:"6M", type:"ligne"});
-const HORIZONS = {"1M":22, "3M":66, "6M":130, "1A":260, "3A":780};
+const HORIZONS = {"1J":0, "1S":0, "1M":22, "3M":66, "6M":130, "1A":260, "3A":780};
+const INTRA = h => h==="1J" || h==="1S";
 async function chargerHist(t){
   if (HIST[t]) return HIST[t];
   try { const r = await fetch(`hist/${nomFichier(t)}.json`); if (r.ok) { HIST[t] = await r.json(); return HIST[t]; } } catch {}
@@ -1033,26 +1034,41 @@ async function dessiner(o){
   if (!h && o.graph) { const G=o.graph; h = {d:G.dates, o:G.close, h:G.close, l:G.close, c:G.close, v:G.close.map(()=>0)}; }
   if (!h) { box.innerHTML = `<p class="p">Graphique indisponible hors ligne.</p>`; return; }
   if ($("#ch") !== box) return;
-  const sma20 = moyenne(h.c,20), sma50 = moyenne(h.c,50), sma200 = moyenne(h.c,200), rs = rsiSerie(h.c);
-  const N = Math.min(HORIZONS[vue.h], h.c.length), deb = h.c.length - N;
-  let S = {d:h.d.slice(deb), o:h.o.slice(deb), h:h.h.slice(deb), l:h.l.slice(deb), c:h.c.slice(deb), v:h.v.slice(deb),
+  const intra = INTRA(vue.h);
+  if (intra && !h.i) { box.innerHTML = `<p class="p">Cours intrajournaliers pas encore disponibles pour cet actif. Ils arrivent au prochain passage du bot.</p>`; $("#g-perf").innerHTML = ""; return; }
+  const src = intra ? h.i : h;
+  let deb, ref = null;
+  if (intra) {
+    const jours = [...new Set(src.d.map(d=>d.slice(0,10)))];
+    deb = vue.h==="1J" ? src.d.findIndex(d=>d.slice(0,10)===jours[jours.length-1]) : 0;
+    ref = deb > 0 ? src.c[deb-1] : (h.c.length>1 && vue.h==="1J" ? h.c[h.c.length-2] : null);  // clôture de la veille
+  }
+  const sma20 = moyenne(src.c,20), sma50 = moyenne(src.c,50), sma200 = intra ? src.c.map(()=>null) : moyenne(src.c,200), rs = rsiSerie(src.c);
+  const N = intra ? src.c.length - deb : Math.min(HORIZONS[vue.h], h.c.length);
+  if (!intra) deb = h.c.length - N;
+  let S = {d:src.d.slice(deb), o:src.o.slice(deb), h:src.h.slice(deb), l:src.l.slice(deb), c:src.c.slice(deb), v:src.v.slice(deb),
            m20:sma20.slice(deb), m50:sma50.slice(deb), m200:sma200.slice(deb), rsi:rs.slice(deb)};
-  if (vue.type==="bougies" && (N > 140 || (etat.vue === "semaine" && N > 30))) { // bougies hebdomadaires (vue Semaine ou longue période)
+  if (!intra && vue.type==="bougies" && (N > 140 || (etat.vue === "semaine" && N > 30))) { // bougies hebdomadaires (vue Semaine ou longue période)
     const w = hebdo(S), idx = []; let k=0; S.d.forEach((d,i)=>{ if (d===w.d[k]) { idx.push(i); k++; } });
     S = {...w, m20:idx.map(i=>S.m20[i]), m50:idx.map(i=>S.m50[i]), m200:idx.map(i=>S.m200[i]), rsi:idx.map(i=>S.rsi[i]), hebdo:true};
   }
   const n = S.c.length, W = box.clientWidth || 340, H1 = 200, HV = 34, H2 = 58, gap = 14, top = 6, pr = 42;
   const H = top+H1+gap+H2+18;
   const niveaux = o.statut && o.statut!=="aucun" ? [o.stop, o.objectif] : [];
-  const vals = [...(vue.type==="bougies"?[...S.h,...S.l]:S.c), ...S.m20, ...S.m200, ...niveaux].filter(v=>v!=null);
+  const vals = [...(vue.type==="bougies"?[...S.h,...S.l]:S.c), ...S.m20, ...S.m200, ...(intra?[]:niveaux)].filter(v=>v!=null);
+  if (intra && ref!=null) { const mn=Math.min(...vals), mx=Math.max(...vals); if (ref > mn-(mx-mn)*.3 && ref < mx+(mx-mn)*.3) vals.push(ref); }
   let lo = Math.min(...vals), hi = Math.max(...vals); const mg=(hi-lo)*.05||1; lo-=mg; hi+=mg;
   const pas = (W-pr)/n, x = i => (i+0.5)*pas, y = v => top+(hi-v)/(hi-lo)*H1, y2 = v => top+H1+gap+(100-v)/100*H2;
   const vmax = Math.max(...S.v, 1), yv = v => top+H1-(v/vmax)*HV;
   const ch = a => { let d="",on=false; a.forEach((v,i)=>{ if(v==null){on=false;return;} d+=(on?"L":"M")+x(i).toFixed(1)+","+y(v).toFixed(1); on=true; }); return d; };
   const ticks = [0,1,2,3].map(k=>lo+(hi-lo)*k/3);
   const reperes = []; S.d.forEach((d,i)=>{ if (i===0) return; const p=S.d[i-1];
-    if (N>300 ? d.slice(0,4)!==p.slice(0,4) : N>40 ? d.slice(5,7)!==p.slice(5,7) : (new Date(d).getDay()<new Date(p).getDay())) reperes.push(i); });
-  const etiq = i => N>300 ? S.d[i].slice(0,4) : N>40 ? new Date(S.d[i]).toLocaleDateString("fr-FR",{month:"short"}) : new Date(S.d[i]).toLocaleDateString("fr-FR",{day:"numeric",month:"short"});
+    if (vue.h==="1J" ? (d.slice(11,13)!==p.slice(11,13) && +d.slice(11,13) % (n>60?3:2)===0) : vue.h==="1S" ? d.slice(0,10)!==p.slice(0,10)
+        : N>300 ? d.slice(0,4)!==p.slice(0,4) : N>40 ? d.slice(5,7)!==p.slice(5,7) : (new Date(d).getDay()<new Date(p).getDay())) reperes.push(i); });
+  const etiq = i => vue.h==="1J" ? S.d[i].slice(11,13)+" h" : vue.h==="1S" ? new Date(S.d[i].slice(0,10)).toLocaleDateString("fr-FR",{weekday:"short",day:"numeric"})
+    : N>300 ? S.d[i].slice(0,4) : N>40 ? new Date(S.d[i]).toLocaleDateString("fr-FR",{month:"short"}) : new Date(S.d[i]).toLocaleDateString("fr-FR",{day:"numeric",month:"short"});
+  const sep = vue.h==="1S" ? reperes.map(i=>`<line x1="${x(i)-pas/2}" x2="${x(i)-pas/2}" y1="${top}" y2="${top+H1}" stroke="var(--grid)"/>`).join("") : "";
+  const ligneRef = ref!=null && ref>lo && ref<hi ? `<line x1="0" x2="${W-pr}" y1="${y(ref)}" y2="${y(ref)}" stroke="var(--text-muted)" stroke-width="1" stroke-dasharray="2 3"/><text x="4" y="${y(ref)-4}" font-size="10.5" fill="var(--text-muted)" paint-order="stroke" stroke="var(--surface-1)" stroke-width="3">Clôture veille</text>` : "";
   const bw = Math.max(1, Math.min(9, pas*0.65));
   const corps = vue.type==="bougies" ? S.c.map((c,i)=>{ const up = c>=S.o[i], col = up?"var(--good)":"var(--critical)", y1=y(Math.max(c,S.o[i])), y0=y(Math.min(c,S.o[i]));
       return `<line x1="${x(i)}" x2="${x(i)}" y1="${y(S.h[i])}" y2="${y(S.l[i])}" stroke="${col}" stroke-width="1"/><rect x="${x(i)-bw/2}" y="${y1}" width="${bw}" height="${Math.max(1,y0-y1)}" fill="${col}" rx="${bw>4?1:0}"/>`; }).join("")
@@ -1060,28 +1076,29 @@ async function dessiner(o){
   const vol = S.v.map((v,i)=>`<rect x="${x(i)-Math.max(0.5,pas*0.35)}" y="${yv(v)}" width="${Math.max(1,pas*0.7)}" height="${top+H1-yv(v)}" fill="var(--text-muted)" opacity=".22"/>`).join("");
   const niv = (v,c,t) => `<line x1="0" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="${c}" stroke-width="1.5" stroke-dasharray="5 4"/><text x="4" y="${y(v)-4}" font-size="10.5" font-weight="600" fill="${c}" paint-order="stroke" stroke="var(--surface-1)" stroke-width="3">${t}</text>`;
   box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Cours de ${esc(o.nom)} sur ${vue.h}">
-    ${ticks.map(v=>`<line x1="0" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${W-pr+5}" y="${y(v)+4}" font-size="10.5" fill="var(--text-muted)">${v.toFixed(v<20?2:0)}</text>`).join("")}
+    ${ticks.map(v=>`<line x1="0" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${W-pr+5}" y="${y(v)+4}" font-size="10.5" fill="var(--text-muted)">${v.toFixed(v<20||hi-lo<4?2:hi-lo<40?1:0).replace(".",",")}</text>`).join("")}
     ${reperes.map(i=>`<text x="${x(i)}" y="${H-3}" font-size="10.5" fill="var(--text-muted)" text-anchor="middle">${etiq(i)}</text>`).join("")}
-    ${vol}
+    ${sep}${vol}${ligneRef}
     <path d="${ch(S.m200)}" fill="none" stroke="var(--series-3)" stroke-width="1.6"/>
     <path d="${ch(S.m50)}" fill="none" stroke="var(--text-muted)" stroke-width="1.2" stroke-dasharray="3 3"/>
     <path d="${ch(S.m20)}" fill="none" stroke="var(--series-2)" stroke-width="1.6"/>
     ${corps}
-    ${niveaux.length?niv(o.stop,"var(--critical)","Stop")+niv(o.objectif,"var(--good)","Objectif"):""}
-    <text x="0" y="${top+H1+gap-3}" font-size="10.5" fill="var(--text-secondary)">RSI 14</text>
+    ${niveaux.length?(o.stop>lo&&o.stop<hi?niv(o.stop,"var(--critical)","Stop"):"")+(o.objectif>lo&&o.objectif<hi?niv(o.objectif,"var(--good)","Objectif"):""):""}
+    <text x="0" y="${top+H1+gap-3}" font-size="10.5" fill="var(--text-secondary)">RSI 14${intra?" (15 min)":""}</text>
     <rect x="0" y="${y2(30)}" width="${W-pr}" height="${y2(0)-y2(30)}" fill="var(--critical-bg)" opacity=".8"/>
     ${[30,70].map(v=>`<line x1="0" x2="${W-pr}" y1="${y2(v)}" y2="${y2(v)}" stroke="var(--grid)"/><text x="${W-pr+5}" y="${y2(v)+4}" font-size="10.5" fill="var(--text-muted)">${v}</text>`).join("")}
     <path d="${S.rsi.map((v,i)=>v==null?"":`${i&&S.rsi[i-1]!=null?"L":"M"}${x(i).toFixed(1)},${y2(v).toFixed(1)}`).join("")}" fill="none" stroke="var(--series-1)" stroke-width="1.6"/>
     <line id="xh" y1="${top}" y2="${top+H1+gap+H2}" stroke="var(--text-muted)" style="display:none"/>
   </svg><div class="tip" id="tip"></div>`;
-  const perf = S.c[n-1]/S.c[0]-1;
-  $("#g-perf").innerHTML = `${vue.h} : <b class="${perf>=0?"pos":"neg"}">${pct(perf)}</b>${S.hebdo?" · bougies hebdomadaires":""}`;
+  const perf = S.c[n-1]/(ref ?? (intra ? S.o[0] : S.c[0]))-1;
+  const lib = {"1J":"Séance", "1S":"5 jours"}[vue.h] || vue.h;
+  $("#g-perf").innerHTML = `${lib} : <b class="${perf>=0?"pos":"neg"}">${pct(perf)}</b>${intra?` · bougies de 15 min · dernier cours ${S.d[n-1].slice(11)}`:""}${S.hebdo?" · bougies hebdomadaires":""}`;
   const tip = $("#tip"), xh = $("#xh");
   const montrer = cx => {
     const rc = box.getBoundingClientRect(), p = (cx-rc.left)*W/rc.width, i = Math.max(0, Math.min(n-1, Math.floor(p/pas)));
     xh.setAttribute("x1",x(i)); xh.setAttribute("x2",x(i)); xh.style.display="";
     const v = i ? S.c[i]/S.c[i-1]-1 : null;
-    tip.innerHTML = `<div style="color:var(--text-secondary)">${S.hebdo?"Semaine du ":""}${new Date(S.d[i]).toLocaleDateString("fr-FR",{day:"numeric",month:"short",year:"2-digit"})}</div>`
+    tip.innerHTML = `<div style="color:var(--text-secondary)">${intra ? new Date(S.d[i].slice(0,10)).toLocaleDateString("fr-FR",{weekday:"short",day:"numeric",month:"short"})+" · "+S.d[i].slice(11) : (S.hebdo?"Semaine du ":"")+new Date(S.d[i]).toLocaleDateString("fr-FR",{day:"numeric",month:"short",year:"2-digit"})}</div>`
       + (vue.type==="bougies" ? `<div class="r"><span>Ouv.</span><b>${num(S.o[i],2)}</b></div><div class="r"><span>Haut</span><b>${num(S.h[i],2)}</b></div><div class="r"><span>Bas</span><b>${num(S.l[i],2)}</b></div>` : "")
       + `<div class="r"><span>Clôture</span><b>${num(S.c[i],2)}</b></div>${v!=null?`<div class="r"><span>Var.</span><b class="${v>=0?"pos":"neg"}">${pct(v)}</b></div>`:""}<div class="r"><span>RSI</span><b>${num(S.rsi[i],0)}</b></div>`;
     tip.style.display="block";

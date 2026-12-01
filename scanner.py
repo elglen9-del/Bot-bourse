@@ -62,6 +62,54 @@ def telecharger(tickers: list[str], periode: str = "3y", taille_lot: int = 100) 
     return donnees
 
 
+def telecharger_intraday(tickers: list[str], taille_lot: int = 100) -> dict[str, pd.DataFrame]:
+    """Bougies de 15 minutes sur 5 jours (graphiques 1J / 1S de l'app). Heure de la place
+    de cotation ; les cryptos (cotées en UTC) sont ramenées à l'heure de Paris."""
+    import yfinance as yf
+
+    out = {}
+    lots = [tickers[i:i + taille_lot] for i in range(0, len(tickers), taille_lot)]
+    for n, lot in enumerate(lots, 1):
+        try:
+            brut = yf.download(lot, period="5d", interval="15m", auto_adjust=True, prepost=False,
+                               group_by="ticker", threads=True, progress=False)
+        except Exception as e:  # noqa: BLE001
+            print(f"  ! intraday lot {n} : {e}")
+            continue
+        for tk in lot:
+            try:
+                df = brut[tk] if isinstance(brut.columns, pd.MultiIndex) else brut
+                df = df[["Open", "High", "Low", "Close", "Volume"]].dropna(subset=["Open", "High", "Low", "Close"])
+                if len(df) == 0:
+                    continue
+                if df.index.tz is not None and str(df.index.tz) in ("UTC", "Etc/UTC"):
+                    df.index = df.index.tz_convert("Europe/Paris")
+                out[tk] = df
+            except KeyError:
+                pass
+        if n < len(lots):
+            time.sleep(0.5)
+    print(f"  Intraday 15 min : {len(out)}/{len(tickers)} actifs")
+    return out
+
+
+def intraday_demo(donnees: dict) -> dict[str, pd.DataFrame]:
+    """Bougies de 15 min simulées autour des 5 dernières séances (mode démo)."""
+    rng = np.random.default_rng(11)
+    out = {}
+    for tk, df in donnees.items():
+        lignes = []
+        for jour, row in df.iloc[-5:].iterrows():
+            idx = pd.date_range(pd.Timestamp(jour.date()) + pd.Timedelta(hours=9), periods=34, freq="15min")
+            c = row["Open"] * np.cumprod(1 + rng.normal(0, 0.002, len(idx)))
+            c = c * (row["Close"] / c[-1]) ** np.linspace(0, 1, len(idx))
+            o = np.r_[row["Open"], c[:-1]]
+            for t, oo, cc in zip(idx, o, c):
+                lignes.append((t, oo, max(oo, cc) * 1.001, min(oo, cc) * 0.999, cc, int(rng.integers(1e3, 1e5))))
+        out[tk] = pd.DataFrame(lignes, columns=["t", "Open", "High", "Low", "Close", "Volume"]).set_index("t")
+    return out
+
+
 # --------------------------------------------------------------------------- mode démo
 def donnees_demo(tickers, graine: int = 7) -> dict[str, pd.DataFrame]:
     """Séries simulées (marche aléatoire + replis injectés) pour tester sans internet."""
@@ -211,8 +259,9 @@ def fichier_hist(tk: str) -> str:
     return re.sub(r"[^A-Za-z0-9.\-]", "_", tk)
 
 
-def ecrire_historiques(donnees: dict, dossier: Path, jours: int = 780):
-    """Un fichier par action (3 ans de bougies journalières) pour les graphiques de l'app."""
+def ecrire_historiques(donnees: dict, dossier: Path, jours: int = 780, intraday: dict | None = None):
+    """Un fichier par action (3 ans de bougies journalières + 5 jours en 15 min) pour les graphiques de l'app."""
+    intraday = intraday or {}
     d = dossier / "hist"
     d.mkdir(parents=True, exist_ok=True)
     r = lambda x: round(float(x), 4 if abs(x) < 20 else 2)
@@ -223,6 +272,12 @@ def ecrire_historiques(donnees: dict, dossier: Path, jours: int = 780):
                    "o": [r(v) for v in x["Open"]], "h": [r(v) for v in x["High"]],
                    "l": [r(v) for v in x["Low"]], "c": [r(v) for v in x["Close"]],
                    "v": [int(v) if v == v else 0 for v in x["Volume"]]}
+            z = intraday.get(tk)
+            if z is not None and len(z):
+                obj["i"] = {"d": [i.strftime("%Y-%m-%dT%H:%M") for i in z.index],
+                            "o": [r(v) for v in z["Open"]], "h": [r(v) for v in z["High"]],
+                            "l": [r(v) for v in z["Low"]], "c": [r(v) for v in z["Close"]],
+                            "v": [int(v) if v == v else 0 for v in z["Volume"]]}
             (d / f"{fichier_hist(tk)}.json").write_text(json.dumps(obj, separators=(",", ":")), encoding="utf-8")
         except Exception as e:  # noqa: BLE001
             print(f"  ! historique {tk} : {e}")
@@ -597,7 +652,17 @@ def publier(etat: dict, args) -> Path:
     ecrire_csv(resultats, sortie.with_name("opportunites.csv"))
     if args.site:
         ecrire_site(payload, Path(args.site))
-        ecrire_historiques(etat["donnees"], Path(args.site))
+        if args.demo:
+            intra = intraday_demo(etat["donnees"])
+        elif args.sans_intraday:
+            intra = {}
+        else:
+            try:
+                intra = telecharger_intraday(list(etat["donnees"]))
+            except Exception as e:  # noqa: BLE001
+                print(f"  ! intraday indisponible : {e}")
+                intra = {}
+        ecrire_historiques(etat["donnees"], Path(args.site), intraday=intra)
         (Path(args.site) / "journal.json").write_text(
             json.dumps(nettoyer({"entrees": journal}), ensure_ascii=False), encoding="utf-8")
     if not args.demo:
@@ -674,6 +739,7 @@ def main():
     ap = argparse.ArgumentParser(description="Scanner d'opportunités « rebond sur survente »")
     ap.add_argument("--marches", nargs="+", default=list(MARCHES), choices=list(MARCHES))
     ap.add_argument("--demo", action="store_true", help="données simulées, sans internet")
+    ap.add_argument("--sans-intraday", action="store_true", help="sans bougies de 15 min (graphiques 1J / 1S)")
     ap.add_argument("--sans-news", action="store_true", help="sans news ni fondamentaux (plus rapide)")
     ap.add_argument("--live", type=int, default=0, metavar="MIN",
                     help="mode direct : scan complet (cours + technique) toutes les MIN minutes")
