@@ -372,6 +372,35 @@ h1{font-size:28px}
   .fond-rech{position:fixed;inset:0;z-index:14;background:rgba(0,0,0,.32)}
 }
 @media (min-width:1500px){ #liste,#liste-mk{grid-template-columns:repeat(3,1fr)} }
+/* liste du lundi */
+.lundi{background:var(--surface-1);border:1px solid var(--border);border-radius:18px;padding:14px 14px 6px;margin:2px 0 14px}
+.lundi-t{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.lundi-t h2{margin:0;font:700 19px/1.2 var(--rond)}
+.lundi-t span{font-size:12.5px;color:var(--text-muted);white-space:nowrap}
+.lundi-s{font-size:13.5px;color:var(--text-secondary);margin:4px 0 8px;line-height:1.45}
+.lundi-h{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 10px}
+.lundi-h div{background:var(--surface-2);border-radius:10px;padding:7px 9px;font-size:12px;color:var(--text-secondary);line-height:1.3}
+.lundi-h b{display:block;font-size:15px;color:var(--text-primary);font-variant-numeric:tabular-nums}
+.lundi-h div.ok b{color:var(--good)}
+.lundi-g{font-size:13px;font-weight:650;margin:12px 0 2px;display:flex;align-items:center;gap:6px}
+.lundi-g i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.l-el{border-top:1px solid var(--border);padding:10px 0 8px}
+.lundi-g+.l-el{border-top:0}
+.l-tete{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left}
+.l-tete .r1{flex:1;min-width:0}
+.l-tete .r1 b{font-size:15.5px;font-weight:650}
+.l-tete .r1 .tk{display:block}
+.l-tete .r2{text-align:right;flex:none;font-variant-numeric:tabular-nums}
+.l-tete .r2 .v{font-weight:700;font-size:15.5px}
+.l-tete .r2 .tk{display:block}
+.l-art{display:block;font-size:13.5px;line-height:1.4;margin-top:5px;color:var(--text-primary);text-decoration:none}
+.l-art span{color:var(--text-muted);font-size:12px}
+.l-el details.plus summary{margin-top:5px;font-size:13px}
+.l-plan{font-size:13px;color:var(--text-secondary);line-height:1.45;margin:6px 0 2px;background:var(--surface-2);border-radius:10px;padding:8px 10px}
+.l-sig{display:inline-block;margin-top:5px;font-size:12px;font-weight:650;border-radius:999px;padding:2px 8px;background:var(--good-bg);color:var(--good)}
+.l-sig.non{background:var(--neutral-bg);color:var(--text-secondary)}
+.lundi .lien{display:block;margin:4px 0 8px}
+@media (min-width:900px){.lundi-liste{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}.lundi-liste>div{min-width:0}}
 </style>
 </head>
 <body>
@@ -394,6 +423,7 @@ h1{font-size:28px}
 <div class="install" id="install"><div><b>Installer l'app</b>Dans Safari : Partager, puis « Sur l'écran d'accueil ».</div><button class="fermer-x" id="install-x" aria-label="Masquer">✕</button></div>
 
 <section class="vue on" id="v-signaux">
+  <div id="lundi"></div>
   <div class="brief" id="brief"></div>
   <div class="seg" id="seg-v" role="tablist"><button data-v="opp" class="on">Opportunités</button><button data-v="surv">À surveiller</button><button data-v="eviter">À éviter</button></div>
   <div class="filtres" id="filtres"></div>
@@ -514,8 +544,44 @@ function tout(){
   const nOpp = n("opp"); $("#bdg-opp").style.display = nOpp ? "" : "none"; $("#bdg-opp").textContent = nOpp;
   const nouv = Object.values(D.fil||{}).flat().filter(a=>a.nouveau).length;
   $("#bdg-actus").style.display = nouv ? "" : "none"; $("#bdg-actus").textContent = nouv;
-  brief(); filtres(); signaux(); marches(); vueActifs("ETF"); vueActifs("Crypto"); vuePositions(); strategies(); infos();
+  rendreLundi(); brief(); filtres(); signaux(); marches(); vueActifs("ETF"); vueActifs("Crypto"); vuePositions(); strategies(); infos();
   if (etat.sel) ouvrir(etat.sel, true);
+}
+
+/* ------------------------------------------------------------------ liste du lundi */
+etat.lundiTout = false;
+function rendreLundi(){
+  const L = D.lundi, el = $("#lundi");
+  if (!L) { el.innerHTML = ""; return; }
+  const H = L.hausses || [], B = L.baisses || [], heure = L.genere ? L.genere.slice(11,16) : "";
+  const ouv = L.mode === "ouverture";
+  const sous = ouv ? "Les marchés ont ouvert : voici l'écart réellement constaté pour chaque action repérée ce week-end."
+    : L.premarche_dispo ? `Nouvelles depuis la clôture de vendredi et pré-marché américain mis à jour à ${heure}. Wall Street ouvre à 15 h 30.`
+    : "Les actions citées dans une nouvelle forte depuis la clôture de vendredi. Elles risquent d'ouvrir en fort écart lundi.";
+  const hor = [["Trade Republic","7 h 30", true],["Paris, Francfort","9 h", L.europe_ouverte],["Wall Street","15 h 30", L.us_ouvert]];
+  const ligne = e => {
+    const v = e.ouverture ?? e.premarche, lib = e.ouverture!=null ? "à l'ouverture" : e.premarche!=null ? "pré-marché" : "";
+    const a = (e.articles||[])[0];
+    const sig = e.ouverture!=null && e.sens>0 ? (e.signal_gap ? `<span class="l-sig">Signal Gap : ouverture au-dessus de +5 %${e.volume_x?` · volume ×${num(e.volume_x,1)}`:""}</span>`
+      : `<span class="l-sig non">${e.gap_valide?"Pas de signal Gap (ouverture sous +5 %)":"Marché sans règle Gap validée"}</span>`) : "";
+    const cible = e.id || "t:"+e.ticker;
+    return `<div class="l-el"><button class="l-tete" data-id="${esc(cible)}"><div class="r1"><b>${esc(e.nom)}</b>${e.verdict && GR.opp.includes(e.verdict)?` <span class="pill v-${e.verdict}">${VC[e.verdict]}</span>`:""}<span class="tk">${esc(e.ticker)} · ${esc(e.marche)} · clôture vendredi ${px(e.cloture,e)}</span></div>
+      <div class="r2">${v!=null?`<span class="v ${v>=0?"pos":"neg"}">${pct(v)}</span><span class="tk">${lib}</span>`:`<span class="tk">${e.sens>0?"Bonne nouvelle":"Mauvaise nouvelle"}</span>`}</div></button>
+      ${a?`<a class="l-art" href="${esc(a.url||"#")}" target="_blank" rel="noopener">${esc(a.titre)} <span>${esc(a.source||"")}${a.date?" · "+ilYa(a.date):""}</span></a>`:""}
+      ${sig}
+      <details class="plus"><summary>Que faire ?</summary><div class="l-plan">${esc(e.plan)}</div></details></div>`;
+  };
+  const n = etat.lundiTout ? 99 : 4;
+  const groupe = (titre, coul, liste) => liste.length ? `<div><div class="lundi-g"><i style="background:${coul}"></i>${titre}</div>${liste.slice(0,n).map(ligne).join("")}</div>` : "";
+  const reste = Math.max(0, H.length-n) + Math.max(0, B.length-n);
+  el.innerHTML = `<div class="lundi" id="ancre-lundi"><div class="lundi-t"><h2>Liste du lundi</h2><span>${ouv?"Écarts constatés":"Avant l'ouverture"} · ${heure}</span></div>
+    <p class="lundi-s">${sous}</p>
+    <div class="lundi-h">${hor.map(([m,h,o])=>`<div class="${o?"ok":""}"><b>${o?"Ouvert":h}</b>${m}</div>`).join("")}</div>
+    ${H.length||B.length ? `<div class="lundi-liste">${groupe("Hausse attendue : à surveiller","var(--good)",H)}${groupe("Baisse attendue : à éviter","var(--critical)",B)}</div>`
+      : `<p class="lundi-s">Aucune nouvelle forte depuis vendredi sur les actions suivies par le bot.</p>`}
+    ${reste?`<button class="lien" id="lundi-plus">${reste>1?`Voir les ${reste} autres`:"Voir l'autre action"}</button>`:etat.lundiTout&&(H.length>4||B.length>4)?`<button class="lien" id="lundi-plus">Réduire</button>`:""}</div>`;
+  el.querySelectorAll("[data-id]").forEach(b => b.onclick = () => ouvrir(b.dataset.id));
+  const p = $("#lundi-plus"); if (p) p.onclick = () => { etat.lundiTout = !etat.lundiTout; rendreLundi(); };
 }
 function brief(){
   const A = actives(), opp = A.filter(o=>GR.opp.includes(o.verdict_code)), forte = opp.filter(o=>o.verdict_code==="forte");
@@ -941,6 +1007,7 @@ function infos(){
 /* ------------------------------------------------------------------ fiche */
 function trouver(id){ return D?.opportunites.find(x=>x.id===id) || D?.opportunites.find(x=>x.ticker===id); }
 function ouvrir(id, silencieux){
+  if (id === "lundi") { allerA("signaux"); setTimeout(()=>$("#ancre-lundi")?.scrollIntoView({block:"start"}), 50); return; }
   if (id && id.startsWith("a:")) { const a = trouverActif(id.slice(2)); return a ? ficheActif(a, silencieux) : ficheSimple(id.slice(2), silencieux); }
   if (id && id.startsWith("t:")) { const a = trouverActif(id.slice(2)); return a ? ficheActif(a, silencieux) : ficheSimple(id.slice(2), silencieux); }
   const o = trouver(id);

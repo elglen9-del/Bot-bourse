@@ -33,6 +33,7 @@ import shutil
 import news as nw
 import score
 import journal as jr
+import lundi as ld
 from strategie import STRATEGIES, analyser_action, classement, rentabilite, stats_globales
 from univers import CRYPTO, DEVISES, ETF, MARCHES, construire_univers
 
@@ -632,10 +633,21 @@ def publier(etat: dict, args) -> Path:
         sources.append({"nom": nom, "ok": s["ok"], "echecs": s["echecs"], "articles": s["articles"],
                         "age_min": age, "erreur": s["erreur"]})
 
+    liste_lundi = None
+    if not args.sans_news:
+        try:
+            quand = datetime.fromisoformat(args.maintenant).replace(tzinfo=ld.PARIS) if args.maintenant else None
+            liste_lundi = ld.construire(etat["prix"], etat["donnees"], resultats, flux, args.demo, quand)
+            if liste_lundi:
+                print(f"  Liste du lundi ({liste_lundi['mode']}) : {len(liste_lundi['hausses'])} à la hausse, "
+                      f"{len(liste_lundi['baisses'])} à la baisse")
+        except Exception as e:  # noqa: BLE001
+            print(f"  ! liste du lundi : {e}")
+
     payload = {
         "opportunites": resultats, "global": etat["global"], "marches": etat["ctx"], "fil": fil,
         "poids": score.POIDS, "sources": sources, "strategies": strategies, "prix": etat["prix"],
-        "devises": DEVISES, "radar": radar, "actifs": actifs, "recherche_actifs": etat.get("recherche_actifs"),
+        "devises": DEVISES, "radar": radar, "lundi": liste_lundi, "actifs": actifs, "recherche_actifs": etat.get("recherche_actifs"),
         "journal": [e for e in journal if e["statut"] in ("en_attente", "en_cours")][-60:]
                    + [e for e in journal if e["statut"] not in ("en_attente", "en_cours")][-40:],
         "meta": {
@@ -667,7 +679,7 @@ def publier(etat: dict, args) -> Path:
         (Path(args.site) / "journal.json").write_text(
             json.dumps(nettoyer({"entrees": journal}), ensure_ascii=False), encoding="utf-8")
     if not args.demo:
-        n = notif.notifier(resultats, nw._cle, os.environ.get("APP_URL"), actifs["ETF"] + actifs["Crypto"])
+        n = notif.notifier(resultats, nw._cle, os.environ.get("APP_URL"), actifs["ETF"] + actifs["Crypto"], liste_lundi)
         if n:
             print(f"  {n} notification(s) envoyée(s) sur l'iPhone")
 
@@ -740,6 +752,7 @@ def main():
     ap = argparse.ArgumentParser(description="Scanner d'opportunités « rebond sur survente »")
     ap.add_argument("--marches", nargs="+", default=list(MARCHES), choices=list(MARCHES))
     ap.add_argument("--demo", action="store_true", help="données simulées, sans internet")
+    ap.add_argument("--maintenant", help="test : date et heure de Paris simulées, ex. 2026-12-07T08:00")
     ap.add_argument("--sans-intraday", action="store_true", help="sans bougies de 15 min (graphiques 1J / 1S)")
     ap.add_argument("--sans-news", action="store_true", help="sans news ni fondamentaux (plus rapide)")
     ap.add_argument("--live", type=int, default=0, metavar="MIN",

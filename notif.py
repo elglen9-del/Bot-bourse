@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import os
 import time
+from datetime import datetime
 from pathlib import Path
 
 import requests
@@ -108,7 +109,37 @@ def evenements_actifs(actifs: list[dict]) -> list[dict]:
     return ev
 
 
-def notifier(resultats: list[dict], cle_titre, url_app: str | None = None, actifs: list[dict] | None = None) -> int:
+def evenements_lundi(lundi: dict | None) -> list[dict]:
+    """Deux rappels le lundi : la liste à 7 h 30 (avant Trade Republic / l'Europe),
+    puis le pré-marché US vers 14 h 30 (avant Wall Street)."""
+    if not lundi or lundi.get("mode") != "avant":
+        return []
+    t = datetime.fromisoformat(lundi["genere"])
+    if t.weekday() != 0:
+        return []
+    h = t.hour + t.minute / 60
+    tout = lundi["hausses"] + lundi["baisses"]
+    if not tout:
+        return []
+    fmt = lambda e: f"{e['nom']}{' ' + format(e['premarche'] * 100, '+.1f').replace('.', ',') + ' % pré-marché' if e.get('premarche') is not None else ''}"
+    jour = t.date().isoformat()
+    ev = []
+    if h >= 7 and lundi["hausses"]:
+        ev.append({"cle": f"lundi-matin-{jour}", "ticker": "lundi", "priorite": 4, "tags": ["sunrise"],
+                   "titre": f"Liste du lundi : {len(lundi['hausses'])} hausse(s), {len(lundi['baisses'])} baisse(s) attendues",
+                   "message": "À surveiller à l'ouverture : " + ", ".join(fmt(e) for e in lundi["hausses"][:4])
+                              + (f". À éviter : {', '.join(e['nom'] for e in lundi['baisses'][:2])}" if lundi["baisses"] else "")
+                              + ". Trade Republic ouvre à 7 h 30, Paris à 9 h."})
+    us = [e for e in tout if e.get("premarche") is not None and abs(e["premarche"]) >= 0.05]
+    if h >= 14 and us:
+        ev.append({"cle": f"lundi-premarche-{jour}", "ticker": "lundi", "priorite": 4, "tags": ["chart_with_upwards_trend"],
+                   "titre": f"Wall Street ouvre à 15 h 30 : {len(us)} action(s) bougent fort en pré-marché",
+                   "message": ", ".join(fmt(e) for e in us[:5]) + ". Signal Gap si l'ouverture tient au-dessus de +5 % avec du volume."})
+    return ev
+
+
+def notifier(resultats: list[dict], cle_titre, url_app: str | None = None, actifs: list[dict] | None = None,
+             lundi: dict | None = None) -> int:
     """Envoie les événements jamais notifiés. Renvoie le nombre de notifications envoyées."""
     if not os.environ.get("NTFY_TOPIC"):
         return 0
@@ -119,7 +150,7 @@ def notifier(resultats: list[dict], cle_titre, url_app: str | None = None, actif
         deja = {}
     maintenant = time.time()
     deja = {k: t for k, t in deja.items() if maintenant - t < 5 * 86400}
-    nouveaux = [e for e in evenements(resultats, cle_titre) + evenements_actifs(actifs) if e["cle"] not in deja]
+    nouveaux = [e for e in evenements(resultats, cle_titre) + evenements_actifs(actifs) + evenements_lundi(lundi) if e["cle"] not in deja]
     nouveaux.sort(key=lambda e: -e["priorite"])
     envoyes = 0
     for e in nouveaux[:MAX_PAR_PASSAGE]:
