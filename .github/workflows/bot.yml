@@ -7,6 +7,11 @@ on:
     - cron: "7 */3 * * 0,6"       # week-end : toutes les 3 h (cryptos, liste du lundi)
     - cron: "31 6 * * 1"          # lundi 7 h 31 à Paris (hiver) : liste du lundi à l'ouverture de Trade Republic
   workflow_dispatch:               # bouton « Run workflow » pour lancer à la main
+    inputs:
+      maintenant:
+        description: "Test : simuler une date et heure de Paris (ex. 2026-12-07T11:00), vide sinon"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -47,7 +52,7 @@ jobs:
           FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           APP_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
-        run: python scanner.py --pas-ouvrir --site site
+        run: python scanner.py --pas-ouvrir --site site ${{ inputs.maintenant && format('--maintenant {0}', inputs.maintenant) || '' }}
 
       - name: Sauvegarder le cache
         if: always()

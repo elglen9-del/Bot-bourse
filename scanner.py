@@ -678,7 +678,7 @@ def publier(etat: dict, args) -> Path:
         ecrire_historiques(etat["donnees"], Path(args.site), intraday=intra)
         (Path(args.site) / "journal.json").write_text(
             json.dumps(nettoyer({"entrees": journal}), ensure_ascii=False), encoding="utf-8")
-    if not args.demo:
+    if not args.demo and not args.maintenant:   # pas de notification pendant un test à date simulée
         n = notif.notifier(resultats, nw._cle, os.environ.get("APP_URL"), actifs["ETF"] + actifs["Crypto"], liste_lundi)
         if n:
             print(f"  {n} notification(s) envoyée(s) sur l'iPhone")
