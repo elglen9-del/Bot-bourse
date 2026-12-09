@@ -565,6 +565,24 @@ h1{font-size:28px}
 .rep-l i{height:8px;border-radius:4px;background:var(--surface-2);overflow:hidden}
 .rep-l b{display:block;height:100%;background:var(--series-1);border-radius:4px}
 @media (min-width:900px){.reps{grid-template-columns:repeat(3,1fr)}}
+/* ============ simplification */
+.pt{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.pt-good{background:var(--good)}.pt-warning{background:var(--warning)}.pt-critical{background:var(--critical)}
+.chip-f.on .pt{box-shadow:0 0 0 1.5px var(--surface-1)}
+.meteo-1{display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.45;color:var(--text-secondary);background:var(--surface-1);border:1px solid var(--border);border-radius:12px;padding:9px 12px;margin:2px 0 6px}
+.meteo-1 b{color:var(--text-primary)}.meteo-1 .me-pt{margin-top:5px}
+.t-aide b{color:var(--text-primary)}
+.bg-l{display:flex;gap:10px;align-items:center;width:100%;text-align:left;padding:8px 0;border-top:1px solid var(--border)}
+.bg-l:first-of-type{border-top:0}
+.bg-l div{flex:1;min-width:0}.bg-l div b{display:block;font-size:14.5px}
+.bg-l div span{display:block;font-size:12.5px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bg-l>b{font-variant-numeric:tabular-nums;font-size:14.5px}
+.bg-sep{height:6px}
+.a-resume{font-size:13.5px;color:var(--text-secondary);margin:2px 0 8px}.a-resume b{color:var(--text-primary)}
+.routine-l{margin:8px 0 0;padding-left:20px;font-size:13.5px;line-height:1.5;color:var(--text-secondary)}.routine-l b{color:var(--text-primary)}
+.f-ong{margin:14px 0 4px}
+body[data-tab=infos] .outils,body[data-tab=strategies] .outils{display:none}
+.titre-l{font-size:13px;font-weight:650;color:var(--text-secondary);margin:10px 0 2px}
 </style>
 </head>
 <body>
@@ -592,9 +610,9 @@ h1{font-size:28px}
 </section>
 <section class="vue" id="v-marches">
   <div class="indices" id="indices"></div>
-  <div id="respi-secteurs"></div>
-  <div class="seg" id="seg-mk"><button data-v="hausses" class="on">Hausses</button><button data-v="baisses">Baisses</button><button data-v="actus">Actualités</button></div>
   <div class="filtres" id="filtres-mk"></div>
+  <div id="respi-secteurs"></div>
+  <div id="bouge"></div>
   <div id="liste-mk"></div>
 </section>
 <section class="vue" id="v-etf"></section>
@@ -802,6 +820,12 @@ function basculerFavori(t){
   tendances(); vuePositions(); if (etat.sel) etoile();
 }
 function carteMeteo(m){
+  if (m === "tous") return "";
+  const x = meteoDe(m); if (!x) return "";
+  const me = METEO[x.statut] || METEO.prudence;
+  return `<div class="meteo-1 m-${me.c}"><span class="me-pt"></span><div><b>${esc(m)} : marché ${me.t.toLowerCase()}</b> · ${me.aide.split(". ").slice(1).join(". ") || me.aide}</div></div>`;
+}
+function carteMeteoAncienne(m){
   const Rs = D.ecran?.respiration || {};
   const L = (m==="tous" ? Object.keys(Rs) : [m]).filter(k=>Rs[k]?.meteo);
   if (!L.length) return "";
@@ -835,34 +859,23 @@ function tendances(){
   const nSet = Object.values(E).filter(r=>(r.set==="repli"||r.set==="cassure") && r.liq).length;
   const nAlA = alertes.filter(a=>!a.declenchee).length;
   el.innerHTML = `
-    <details class="routine" ${lire("routine_ouverte", matchMedia("(min-width:900px)").matches)?"open":""}><summary><b>Ma routine swing</b><span class="tk">${nSet} setups · ${favoris.length} dans ma liste · ${nAlA} alerte${nAlA>1?"s":""}</span></summary>
-      <ol>
-        <li><b>Météo du marché</b> : favorable, on trade normalement ; prudence, positions réduites de moitié ; défavorable, pas de nouvel achat.</li>
-        <li><b>Setups swing</b> : repère 3 à 5 candidates avec une qualité de 6/7 ou plus, ajoute-les à ta liste (☆).</li>
-        <li><b>Fiche</b> : lis « Pourquoi ça bouge », vérifie la checklist et la date des résultats.</li>
-        <li><b>Alerte</b> au prix d'entrée suggéré, plutôt que de surveiller l'écran.</li>
-        <li><b>Plan de trade</b> quand l'alerte sonne : la quantité respecte ton risque. Enregistre la position.</li>
-        <li><b>Gestion</b> dans Suivi : remonte le stop à +1 R, prends une partie à +2 R, sors sous la moyenne 20 jours. Note tout dans le journal.</li>
-      </ol></details>
     <div class="chips-f ecrans" id="t-ec">${Object.entries(ECRANS).map(([id,x])=>`<button class="chip-f ${id===etat.ec?"on":""}" data-v="${id}">${x.nom}</button>`).join("")}</div>
     <div class="t-barre">
-      <div class="chips-f" id="t-m"><button class="chip-f ${etat.tm==="tous"?"on":""}" data-v="tous">Tous</button>${ms.map(m=>`<button class="chip-f ${m===etat.tm?"on":""}" data-v="${esc(m)}">${esc(m)}</button>`).join("")}</div>
+      <div class="chips-f" id="t-m"><button class="chip-f ${etat.tm==="tous"?"on":""}" data-v="tous">Tous</button>${ms.map(m=>{ const me = meteoDe(m)?.statut, n = D.ecran?.respiration?.[m]?.setups;
+        return `<button class="chip-f ${m===etat.tm?"on":""}" data-v="${esc(m)}">${me?`<span class="pt pt-${METEO[me].c}"></span>`:""}${esc(m)}${etat.ec==="setups"&&n?` <span class="cpt">${n}</span>`:""}</button>`; }).join("")}</div>
       <div class="t-sel"><select id="t-sec" aria-label="Secteur"><option value="">Tous les secteurs</option>${secs.map(x=>`<option ${x===etat.ts?"selected":""}>${esc(x)}</option>`).join("")}</select>
         <select id="t-tri" aria-label="Trier par">${Object.entries({"":"Tri de l'écran",qualite:"Qualité swing",rs:"Force relative",p1:"Jour",p5:"1 semaine",p10:"2 semaines",p21:"1 mois",vr:"Volume relatif",atr:"Amplitude",h52:"Proche du plus haut",rsi:"RSI"}).map(([v,t])=>`<option value="${v}" ${(triT||"")===v?"selected":""}>${t}</option>`).join("")}</select></div>
     </div>
     ${carteMeteo(etat.tm)}
-    ${respiration(etat.tm)}
-    <p class="t-aide">${esc(ec.aide)} ${L.length} action${L.length>1?"s":""}${etat.ts?" · "+esc(etat.ts):""}. <button class="lien-in" id="t-liq">${etat.liq?"Peu liquides masquées":"Toutes les actions"}</button></p>
+    <p class="t-aide"><b>${L.length} action${L.length>1?"s":""}</b>${etat.ts?" · "+esc(etat.ts):""} · ${esc(ec.aide)} <button class="lien-in" id="t-liq">${etat.liq?"Afficher aussi les peu liquides":"Masquer les peu liquides"}</button></p>
     <div class="t-tete"><span></span><span>Action</span><span></span><span>${LVUE_C()}</span>${Object.entries(COLS_T).filter(([k])=>k!=="perf").map(([k,t])=>`<button class="cx" data-tri="${k}">${t}${cle===k?" ↓":""}</button>`).join("")}</div>
     <div class="t-liste" id="t-liste">${vis.map(ligneT).join("") || `<div class="vide">Aucune action ne correspond à cet écran.<br><button class="lien" id="t-raz">Retirer les filtres</button></div>`}</div>
-    ${L.length > vis.length ? `<button class="btn sec" id="t-plus">Afficher plus (${L.length - vis.length})</button>` : ""}
-    <p class="p" style="margin-top:10px">Cours de clôture ou du dernier passage du bot (jusqu'à 15 min de retard). Amplitude : variation moyenne d'une séance (ATR 14 jours), utile pour placer un stop.</p>`;
+    ${L.length > vis.length ? `<button class="btn sec" id="t-plus">Afficher plus (${L.length - vis.length})</button>` : ""}`;
   brancherT(el);
   const clic = (sel, f) => { const x = $(sel); if (x) x.onclick = e => { const b = e.target.closest("button"); if (b) f(b); }; };
   clic("#t-ec", b => { etat.ec = b.dataset.v; triT = null; etat.tn = 30; tendances(); });
   clic("#t-m", b => { etat.tm = b.dataset.v; etat.ts = ""; etat.tn = 30; tendances(); });
   el.querySelectorAll("[data-mt]").forEach(b => b.onclick = () => { etat.tm = b.dataset.mt; etat.tn = 30; tendances(); });
-  $(".routine").ontoggle = ev => ecrire("routine_ouverte", ev.target.open);
   $("#t-sec").onchange = e => { etat.ts = e.target.value; etat.tn = 30; tendances(); };
   $("#t-tri").onchange = e => { triT = e.target.value || null; tendances(); };
   $("#t-liq").onclick = () => { etat.liq = !etat.liq; tendances(); };
@@ -879,7 +892,7 @@ function secteurs(){
   const S = Object.entries(G).map(([s,rs]) => { const v = rs.map(perfP).sort((a,b)=>a-b); return {s, n:rs.length, med:v[Math.floor(v.length/2)], top:rs.sort((a,b)=>perfP(b)-perfP(a))[0]}; })
     .filter(x=>x.n>=2).sort((a,b)=>b.med-a.med);
   const ech = etat.vue==="jour" ? 0.02 : 0.05;
-  el.innerHTML = `${respiration(m)}
+  el.innerHTML = `
     ${S.length?`<div class="bloc"><h3>Secteurs ${LVUE()} <span class="tk">variation médiane${m==="tous"?", tous marchés":" · "+esc(m)}</span></h3>
     <div class="sect">${S.map(x=>`<button class="sect-t" data-s="${esc(x.s)}" style="background:${teinte(x.med, ech)}"><b>${esc(x.s)}</b><span>${pct(x.med)}</span><span class="sect-top">${esc(x.top.nom||x.top.t)} ${pct(perfP(x.top),0)}</span></button>`).join("")}</div>
     <p class="tk" style="margin:6px 0 0">Touche un secteur pour voir ses actions dans Tendances.</p></div>`:""}`;
@@ -1359,23 +1372,19 @@ function carteRadar(r){
 function marches(){
   const iv = c => etat.vue!=="jour" ? c.var_5j : c.var_jour;
   $("#indices").innerHTML = Object.values(D.marches||{}).map(c=>`<div class="ix"><div class="ix-n">${c.indice}</div><div class="ix-v ${iv(c)>=0?"pos":"neg"}">${pct(iv(c))}</div><div class="tk">${c.regime==="haussier"?"Tendance haussière":c.regime==="baissier"?"Tendance baissière":"Tendance neutre"}</div></div>`).join("");
-  const R0 = D.radar || {hausses:[], baisses:[]}, sem = etat.vue !== "jour";
-  const R = {hausses: (etat.vue==="2s" ? R0.hausses_2s : sem ? R0.hausses : R0.hausses_j) || R0.hausses || [], baisses: (sem ? R0.baisses : R0.baisses_j) || R0.baisses || []};
-  document.querySelectorAll("#seg-mk button").forEach(x=>{ x.classList.toggle("on", x.dataset.v===etat.mk);
-    if (x.dataset.v!=="actus") x.innerHTML = `${x.dataset.v==="hausses"?"Hausses":"Baisses"} <span class="cpt">${(R[x.dataset.v]||[]).length}</span>`; });
   $("#filtres-mk").innerHTML = `<div class="chips-f">${chipsMarches(etat.mm,"mm")}</div>`;
   $("#filtres-mk").querySelectorAll("[data-m]").forEach(b => b.onclick = () => { etat.mm = b.dataset.m; marches(); secteurs(); });
   const f = r => etat.mm==="tous" || r.marche===etat.mm;
-  if (etat.mk !== "actus") {
-    const L = (R[etat.mk] || []).filter(f);
-    $("#liste-mk").innerHTML = `<p class="p">${etat.mk==="hausses"?"Plus fortes hausses":"Plus fortes baisses"} ${sem?"des 5 dernières séances":"de la séance"}, avec les articles qui expliquent le mouvement.</p>`
-      + (L.map(carteRadar).join("") || `<div class="vide">Aucune sur ce marché.</div>`);
-    brancher($("#liste-mk"));
-  } else {
-    const F = D.fil || {}, cles = Object.keys(F).filter(k => etat.mm==="tous" || k===etat.mm);
-    $("#liste-mk").innerHTML = cles.length ? cles.map(k=>`<h3 class="titre-l">${{Paris:"Bourse de Paris",US:"Wall Street"}[k]||k}</h3><ul class="nl bloc">${listeNews(F[k].slice(0,12))}</ul>`).join("")
-      : `<div class="vide">Pas d'actualités pour ce marché.</div>`;
-  }
+  const R0 = D.radar || {}, sem = etat.vue !== "jour";
+  const H = ((etat.vue==="2s" ? R0.hausses_2s : sem ? R0.hausses : R0.hausses_j) || []).filter(f).slice(0,5);
+  const B = ((sem ? R0.baisses : R0.baisses_j) || []).filter(f).slice(0,5);
+  const li = r => { const a = (r.news||[])[0], v = varVue(r);
+    return `<button class="bg-l" data-id="t:${esc(r.ticker)}"><div><b>${esc(r.nom)}</b>${a?`<span>${esc(a.titre)}</span>`:`<span class="tk">${esc(r.marche)} · pas d'article repéré</span>`}</div><b class="${v>=0?"pos":"neg"}">${pct(v,1)}</b></button>`; };
+  $("#bouge").innerHTML = H.length||B.length ? `<div class="bloc"><h3>Ce qui fait bouger le marché <span class="tk">${LVUE()}</span></h3>
+    ${H.map(li).join("")}${B.length?`<div class="bg-sep"></div>`:""}${B.map(li).join("")}</div>` : "";
+  $("#bouge").querySelectorAll("[data-id]").forEach(b => b.onclick = () => ouvrir(b.dataset.id));
+  const F = D.fil || {}, cles = Object.keys(F).filter(k => etat.mm==="tous" || k===etat.mm), n = cles.length > 1 ? 6 : 15;
+  $("#liste-mk").innerHTML = cles.length ? `<div class="bloc"><h3>Actualités</h3>${cles.map(k=>`${cles.length>1?`<div class="titre-l">${{Paris:"Bourse de Paris",US:"Wall Street"}[k]||k}</div>`:""}<ul class="nl">${listeNews(F[k].slice(0,n))}</ul>`).join("")}</div>` : "";
 }
 
 /* ------------------------------------------------------------------ ETF et crypto */
@@ -1396,19 +1405,13 @@ function spark(vals, l=72, h=26){
   return `<svg class="spark" viewBox="0 0 ${l} ${h}" width="${l}" height="${h}" aria-hidden="true"><path d="${d}" fill="none" stroke="${col}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 }
 function pillSignal(a){
-  const s = a.signal; if (!s || s.investi == null) return "";
-  const depuis = s.depuis ? ` depuis le ${dateFr(s.depuis)}` : "";
-  const gain = s.investi && s.prix_depuis ? ` (${pct(a.cours/s.prix_depuis-1,0)})` : "";
-  const d2 = s.depuis ? ` depuis ${dateFr(s.depuis)}` : "";
-  if (a.type === "ETF") return s.investi ? `<span class="pill sig-on">Au-dessus MM200${d2}</span>` : `<span class="pill sig-off">Sous MM200${d2}</span>`;
-  if (!s.valide) return "";
-  return s.investi ? `<span class="pill sig-on">${s.change_aujourdhui?"Signal d'achat aujourd'hui":"Investi"+depuis+gain}</span>`
-                   : `<span class="pill sig-off">${s.change_aujourdhui?"Signal de vente aujourd'hui":"En liquidités"+depuis}</span>`;
+  const t = a.tendance; if (!t) return "";
+  return t === "haussière" ? `<span class="pill sig-on">Tendance haussière</span>` : t === "baissière" ? `<span class="pill sig-off">Tendance baissière</span>` : "";
 }
 function carteActif(a){
   const v = a[etat.per];
   const rsi = a.rsi14 < 30 ? `<span class="pill n-negatif">Survendu</span>` : a.rsi14 > 70 ? `<span class="pill n-positif">Suracheté</span>` : "";
-  const val = a.type==="Crypto" && a.signal?.valide ? `<span class="pill v-forte">Règle validée</span>` : "";
+  const val = "";
   return `<button class="carte carte-actif" data-id="a:${esc(a.ticker)}">
     <div class="mono">${esc((a.sym||a.ticker).slice(0,4))}</div>
     <div class="c1"><div class="nm">${esc(a.nom)}</div><div class="strat-l"><span class="tk">${esc(a.cat||"")}${a.type==="ETF"?" · "+(a.marche==="ETF Paris"?"Paris":"US"):""}</span></div>
@@ -1426,27 +1429,11 @@ function vueActifs(type){
   const vals = A0.map(a=>Math.abs(a[etat.per]||0)).sort((x,y)=>x-y), echelle = Math.max(vals[Math.floor(vals.length*0.85)]||0.01, 0.005);
   const hausse = A0.filter(a=>(a[etat.per]||0)>0).length;
   const moy = A0.reduce((s,a)=>s+(a[etat.per]||0),0)/A0.length;
-  // encadré du haut
-  let tete;
-  if (type==="Crypto") {
-    const val = A0.filter(a=>a.signal?.valide), on = val.filter(a=>a.signal.investi), auj = A0.filter(a=>a.signal?.change_aujourdhui && a.signal?.valide);
-    tete = `<p class="b-titre">${auj.length?`${auj.length} changement${auj.length>1?"s":""} de signal aujourd'hui`:`${on.length} sur ${val.length} crypto${val.length>1?"s":""} à règle validée en position`}</p>
-      <p class="b-sous">Moyenne ${PERIODES[etat.per].toLowerCase()} : ${pct(moy)} · ${hausse} sur ${A0.length} en hausse. Cotations 7 jours sur 7.</p>
-      ${on.map(a=>`<button class="b-ligne" data-id="a:${esc(a.ticker)}"><span>${esc(a.nom)} · ${esc(a.signal.nom)}</span><b class="pos-c2">Investi${a.signal.prix_depuis?" "+pct(a.cours/a.signal.prix_depuis-1,0):""}</b></button>`).join("")}
-      ${val.length>on.length?`<div class="b-ixs"><span>En liquidités : ${val.filter(a=>!a.signal.investi).map(a=>esc(a.sym||a.nom)).join(", ")}</span></div>`:""}`;
-  } else {
-    const ref = A0.find(a=>a.ticker==="CW8.PA") || A0[0], ref2 = A0.find(a=>a.ticker==="ESE.PA");
-    tete = `<p class="b-titre">${esc(ref.nom)} ${pct(ref[etat.per])}${etat.per==="var_jour"?" aujourd'hui":" sur "+PERIODES[etat.per].toLowerCase()}</p>
-      <p class="b-sous">${hausse} ETF sur ${A0.length} en hausse sur la période${ref2?` · S&P 500 (PEA) ${pct(ref2[etat.per])}`:""}.</p>
-      <div class="b-ixs">${["Monde","États-Unis","Technologie","Émergents","Or et obligations"].map(c=>{ const g=A0.filter(a=>a.cat===c); if(!g.length) return ""; const m=g.reduce((s,a)=>s+(a[etat.per]||0),0)/g.length; return `<span class="b-ix">${c} <b class="${m>=0?"pos-c2":"neg-c2"}">${pct(m)}</b></span>`; }).join("")}</div>`;
-  }
   const chips = (cle2, opts, courant) => `<div class="chips-f">${opts.map(([k,v])=>`<button class="chip-f ${courant===k?"on":""}" data-f="${cle2}" data-v="${esc(k)}">${esc(v)}</button>`).join("")}</div>`;
-  el.innerHTML = `<div class="brief">${tete}</div>
+  el.innerHTML = `<div class="a-resume"><b>${hausse} sur ${A0.length}</b> en hausse ${PERIODES[etat.per]==="1 jour"?"aujourd'hui":"sur "+PERIODES[etat.per].toLowerCase()} · moyenne <b class="${moy>=0?"pos":"neg"}">${pct(moy)}</b>${type==="Crypto"?" · cotations 7 j / 7":""}</div>
     <div class="filtres">${chips("per", Object.entries(PERIODES), etat.per)}</div>
     <div class="chaleur">${A0.slice().sort((x,y)=>(y[etat.per]??-9)-(x[etat.per]??-9)).map(a=>`<button class="tuile" data-id="a:${esc(a.ticker)}" style="background:${teinte(a[etat.per], echelle)}"><b>${esc((a.sym||a.ticker).slice(0,6))}</b><span>${pct(a[etat.per])}</span></button>`).join("")}</div>
     <div class="filtres">${chips("cat", [["tous", type==="Crypto"?"Toutes":"Tous"], ...cats.map(c=>[c,c])], f.cat)}</div>
-    <div class="filtres">${chips("tend", [["tous","Toute tendance"],["haussière","Haussières"],["baissière","Baissières"]], f.tend)}</div>
-    ${type==="Crypto"?`<div class="filtres">${chips("sig", [["tous","Tous les signaux"],["investi","Investi"],["liquidites","En liquidités"]], f.sig)}</div>`:""}
     <div class="entete"><h3>${A.length} ${type==="Crypto"?"crypto"+(A.length>1?"s":""):"ETF"} <span class="tk">· ${PERIODES[etat.per]}</span></h3>
       <label class="tri tri-ligne">Trier par <select data-tri>${Object.entries(TRIS_ACTIFS).map(([k,v])=>`<option value="${k}" ${f.tri===k?"selected":""}>${v}</option>`).join("")}</select></label></div>
     <div class="grille-actifs">${A.map(carteActif).join("")}</div>${A.length ? "" : `<div class="vide">Aucun résultat avec ces filtres.<br><button class="lien" data-raz>Retirer les filtres</button></div>`}
@@ -1550,12 +1537,10 @@ function vuePositions(){
   const reel = clotures.reduce((s,c)=>{ s[c.marche]=(s[c.marche]||0)+(c.vente-c.prix)*c.quantite; return s; },{});
   $("#liste-pos").innerHTML = `
     ${positions.length||clotures.length?`<div id="pf-avance"></div>`:""}
-    ${positions.length?`<div class="tiles" style="margin-bottom:10px">${resume}</div>`:""}
-    <div class="entete"><h3>${positions.length} position(s) ouverte(s)</h3><button class="btn-mini" id="ajout-pos">+ Ajouter</button></div>
-    ${cartes || `<div class="vide">Aucune position.<br>Ouvre une opportunité et touche « J'ai acheté », ou ajoute une action avec « + Ajouter ».</div>`}
-    ${clotures.length?`<div class="bloc"><h3>Positions clôturées · résultat ${Object.entries(reel).map(([m,v])=>`<span class="${v>=0?"pos":"neg"}">${argent(v,m)}</span>`).join(" · ")}</h3>
-      ${clotures.slice().reverse().slice(0,20).map(c=>`<div class="jr"><span>${esc(c.nom)} <span class="tk">${dateFr(c.date_vente)}</span></span><span class="${c.vente>=c.prix?"pos":"neg"}">${pct(c.vente/c.prix-1)} · ${argent((c.vente-c.prix)*c.quantite,c.marche)}</span></div>`).join("")}</div>`:""}
-    <p class="p" style="margin-top:12px">Tes positions sont enregistrées uniquement sur ce téléphone. Pense à les sauvegarder depuis l'onglet Infos.</p>`;
+    <div class="entete"><h3>${positions.length} position${positions.length>1?"s":""} ouverte${positions.length>1?"s":""}</h3><button class="btn-mini" id="ajout-pos">+ Ajouter</button></div>
+    ${cartes || `<div class="vide">Aucune position ouverte.<br>Sur la fiche d'une action, touche « J'ai acheté » ou utilise le plan de trade.</div>`}
+    ${clotures.length?`<p class="p" style="margin-top:10px">${clotures.length} trade${clotures.length>1?"s":""} clôturé${clotures.length>1?"s":""} : voir l'onglet Journal.</p>`:""}
+    <p class="tk" style="margin-top:12px">Enregistré sur cet appareil uniquement. Sauvegarde dans Réglages.</p>`;
   $("#ajout-pos").onclick = () => formRecherche();
   blocPortefeuille();
   $("#liste-pos").querySelectorAll(".pos-c").forEach(b => b.onclick = () => formPosition(+b.dataset.i));
@@ -1669,25 +1654,26 @@ function infos(){
   const g = D.global, m = D.meta, S = D.sources||[];
   const age = x => x==null?"–":x<60?`${x} min`:x<1440?`${Math.round(x/60)} h`:`${Math.round(x/1440)} j`;
   $("#v-infos").innerHTML = `
-    <div class="tiles">
-      <div><div class="k">Actions analysées</div><div class="v">${m.nb_analysees}</div></div>
-      <div><div class="k">Nouveaux plus hauts 1 an</div><div class="v">${Object.values(E).filter(r=>r.nh).length}</div></div>
-    </div>
     <div class="bloc"><h3>Mon trading</h3>
       <p class="p">Sert au plan de trade (taille de position) et à la limite de perte du jour dans le journal.</p>
       <div class="trois"><label class="champ"><span>Capital de trading (€)</span><input id="rg-cap" type="number" inputmode="decimal" value="${reglages.capital}"></label>
         <label class="champ"><span>Risque par trade (%)</span><input id="rg-risk" type="number" inputmode="decimal" step="0.1" value="${reglages.risque}"></label>
         <label class="champ"><span>Frais par ordre (€)</span><input id="rg-fr" type="number" inputmode="decimal" step="0.5" value="${reglages.frais}"></label></div>
       <p class="tk">Repère courant : ne pas risquer plus de 1 % du capital par trade, et s'arrêter pour la journée après 3 fois ce montant de pertes. Trade Republic : 1 € par ordre.</p></div>
-    ${S.length?`<div class="bloc"><h3>Sources de news · ${m.news_le||""}</h3><div class="src">${S.map(s=>`<div><span class="${s.ok?"ok":"ko"}">${esc(s.nom)}</span><span class="tk">${s.ok?`${s.articles} art. · ${age(s.age_min)}`:"sans réponse"}</span></div>`).join("")}</div></div>`:""}
+    ${S.length?`<details class="bloc pli"><summary>Sources des actualités · ${S.filter(x=>x.ok).length}/${S.length} actives</summary><div class="src">${S.map(s=>`<div><span class="${s.ok?"ok":"ko"}">${esc(s.nom)}</span><span class="tk">${s.ok?`${s.articles} art. · ${age(s.age_min)}`:"sans réponse"}</span></div>`).join("")}</div></details>`:""}
     <div class="bloc"><h3>Sauvegarde (positions, liste, alertes, notes)</h3>
       <p class="p">Tes positions et réglages restent sur ce téléphone. Copie-les régulièrement (Notes, mail…) pour pouvoir les restaurer.</p>
       <button class="btn sec" id="sauv">Copier ma sauvegarde</button><button class="btn sec" id="rest">Restaurer une sauvegarde</button></div>
-    <div class="bloc"><h3>Comment lire l'app</h3>
-      <p class="p"><b>Tendances</b> : écrans de suivi sur toutes les actions (plus fortes hausses, nouveaux plus hauts, volume inhabituel, gaps, replis dans une tendance). <b>Volume ×2</b> : deux fois plus d'échanges que d'habitude. <b>Amplitude</b> : variation moyenne d'une séance, pour placer un stop. <b>RSI</b> au-dessus de 70 : l'action a beaucoup monté en peu de temps.</p>
-      <p class="p">Les tests sur 15 ans montrent qu'aucune stratégie testée ne bat nettement le marché après frais : <button class="lien-in" id="vers-tests">voir les résultats des tests</button>.</p>
-      <p class="p" style="display:none"><b>Opportunité</b> : action de la sélection du mois d'une stratégie validée sur son marché. <b>À surveiller</b> : sélection d'une stratégie non validée sur ce marché, ou action qui entrerait dans la liste à la fin du mois, ou résultats imminents. <b>À éviter</b> : mauvaise nouvelle grave.</p>
-      <p class="p">Outil d'aide à la décision, pas un conseil en investissement. Lis toujours les articles avant d'agir.</p></div>
+    <details class="bloc pli" open><summary>Ma routine swing</summary><ol class="routine-l">
+        <li><b>Météo</b> : la pastille à côté de chaque marché. Vert : on trade normalement. Orange : positions réduites de moitié. Rouge : pas de nouvel achat.</li>
+        <li><b>Setups swing</b> : repère 3 à 5 candidates à 6/7 ou plus, ajoute-les à ta liste (☆).</li>
+        <li><b>Fiche</b> : onglet Actus pour comprendre le mouvement, onglet Trading pour la checklist et la date des résultats.</li>
+        <li><b>Alerte</b> au prix d'entrée suggéré, plutôt que de surveiller l'écran.</li>
+        <li><b>Plan de trade</b> quand l'alerte sonne : la quantité respecte ton risque. Enregistre la position.</li>
+        <li><b>Gestion</b> dans Suivi : stop au prix d'achat à +1 R, vente partielle à +2 R, sortie sous la moyenne 20 jours. Tout finit dans le Journal.</li></ol></details>
+    <details class="bloc pli"><summary>Lexique</summary>
+      <p class="p"><b>Force relative</b> : performance sur 3, 6 et 12 mois comparée aux autres actions du marché, de 1 à 99. <b>Volume ×2</b> : deux fois plus d'échanges que d'habitude. <b>Amplitude</b> : variation moyenne d'une séance, utile pour placer un stop. <b>RSI</b> au-dessus de 70 : l'action a beaucoup monté en peu de temps. <b>R</b> : ton gain exprimé en multiples du risque pris (stop).</p>
+      <p class="p" style="margin:0">Outil d'aide à la décision, pas un conseil en investissement. Les tests sur 15 ans montrent qu'aucune stratégie testée ne bat nettement le marché après frais : <button class="lien-in" id="vers-tests">voir les résultats</button>.</p></details>
     <p class="p" style="text-align:center;margin-top:14px"><a href="ordinateur.html">Version ordinateur</a></p>`;
   const rg = () => { reglages = {capital: +$("#rg-cap").value || 0, risque: +$("#rg-risk").value || 1, frais: +$("#rg-fr").value || 0}; ecrire("reglages", reglages); };
   ["#rg-cap","#rg-risk","#rg-fr"].forEach(k => $(k).onchange = rg);
@@ -1786,15 +1772,12 @@ function ficheSimple(t, silencieux){
     <div class="f-prix"><b>${px(o.cours,o)}</b><span class="${(c.var||0)>=0?"pos":"neg"}">${pct(c.var)} aujourd'hui</span></div>
     ${tags(e, true) ? `<div class="tgs" style="margin:6px 0 2px">${tags(e, true)}</div>` : ""}
     <div class="perfs">${[["Jour",e.p1??c.var],["1 sem.",e.p5],["2 sem.",e.p10],["1 mois",e.p21]].map(([k,v])=>`<div><span>${k}</span><b class="${(v||0)>=0?"pos":"neg"}">${pct(v)}</b></div>`).join("")}</div>
-    ${blocSetup(e)}
     <div class="bloc"><h3>Graphique</h3>${controlesGraphe()}
       <div class="legend"><span><i style="background:var(--series-1)"></i>Cours</span><span><i style="background:var(--series-2)"></i>MM 20</span><span><i style="border-top:2px dashed var(--text-muted)"></i>MM 50</span><span><i style="background:var(--series-3)"></i>MM 200</span></div>
       <div class="chart" id="ch"><p class="p">Chargement…</p></div><div class="tk" id="g-perf" style="margin-top:4px"></div></div>
-    <div class="bloc"><h3>Pourquoi ça bouge</h3>
-      ${nw?.explication_ia?`<p class="p" style="margin:0 0 6px;color:var(--text-primary)">${esc(nw.explication_ia)}</p>`:""}
-      ${nw?.news?.length ? `<ul class="nl">${listeNews(nw.news.slice(0,5))}</ul>` : `<p class="p" style="margin:0">Pas d'article récent repéré par le bot pour cette action.</p>`}
-      <a class="lien" href="https://news.google.com/search?q=${encodeURIComponent(o.nom.replace(/\(.*\)/,"")+" action")}&hl=fr" target="_blank" rel="noopener">Chercher les dernières actualités</a></div>
-    <div id="entreprise"><div class="bloc"><h3>L'entreprise</h3><p class="p" style="margin:0">Chargement des données financières…</p></div></div>
+    <div class="seg f-ong" id="f-ong"><button data-v="trading">Trading</button><button data-v="entreprise">Entreprise</button><button data-v="actus">Actus${nw?.news?.length?` <span class="cpt">${nw.news.length}</span>`:""}</button></div>
+    <div class="f-pane" data-p="trading">
+    ${blocSetup(e)}
     <div class="grille g3">
       <div><div class="k">Volume du jour</div><div class="v">×${num(e.vr,1)}</div><div class="s">par rapport à la moyenne</div></div>
       <div><div class="k">Amplitude moyenne</div><div class="v">${pct(e.atr,1).replace("+","")}</div><div class="s">par séance (ATR)</div></div>
@@ -1806,8 +1789,22 @@ function ficheSimple(t, silencieux){
     ${planTrade(t)}
     <div class="bloc"><h3>Alertes de prix</h3>${al.length?al.map(a=>`<div class="jr"><span>${a.sens==="haut"?"Au-dessus de":"Sous"} ${num(a.prix,2)}${devM(o.marche)}</span><button class="lien-in" data-sup="${a.id}">Supprimer</button></div>`).join(""):`<p class="p" style="margin:0 0 6px">Aucune alerte sur cette action.</p>`}
       <button class="btn sec" id="f-al">Créer une alerte</button></div>
-    <div class="bloc"><h3>Mes notes</h3><textarea id="f-note" class="note" placeholder="Ton idée de trade, le niveau à surveiller, ce que tu as appris…">${esc(notes[t]||"")}</textarea></div>`;
+    <div class="bloc"><h3>Mes notes</h3><textarea id="f-note" class="note" placeholder="Ton idée de trade, le niveau à surveiller, ce que tu as appris…">${esc(notes[t]||"")}</textarea></div>    </div>
+    <div class="f-pane" data-p="entreprise">
+    <div id="entreprise"><div class="bloc"><h3>L'entreprise</h3><p class="p" style="margin:0">Chargement des données financières…</p></div></div>
+    </div>
+    <div class="f-pane" data-p="actus">
+    <div class="bloc"><h3>Pourquoi ça bouge</h3>
+      ${nw?.explication_ia?`<p class="p" style="margin:0 0 6px;color:var(--text-primary)">${esc(nw.explication_ia)}</p>`:""}
+      ${nw?.news?.length ? `<ul class="nl">${listeNews(nw.news.slice(0,5))}</ul>` : `<p class="p" style="margin:0">Pas d'article récent repéré par le bot pour cette action.</p>`}
+      <a class="lien" href="https://news.google.com/search?q=${encodeURIComponent(o.nom.replace(/\(.*\)/,"")+" action")}&hl=fr" target="_blank" rel="noopener">Chercher les dernières actualités</a></div>
+    </div>`;
   barreAction(o);
+  const ong = v => { etat.fo = v; ecrire("fiche_onglet", v);
+    $("#f-ong").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
+    $("#fc").querySelectorAll(".f-pane").forEach(p => p.hidden = p.dataset.p !== v); };
+  ong(etat.fo || lire("fiche_onglet", "trading"));
+  $("#f-ong").onclick = ev => { const b = ev.target.closest("button"); if (b) ong(b.dataset.v); };
   brancherControles(o);
   brancherPlan(t);
   $("#f-al").onclick = () => formAlerte(t);
@@ -1827,7 +1824,7 @@ function barreAction(o){
   $("#mini-tete").innerHTML = `<b>${esc(o.nom)}</b><span class="${o.var_jour>=0?"pos":"neg"}">${px(o.cours,o)} ${pct(o.var_jour)}</span>`;
   const b1 = $("#ba-pos"), b2 = $("#ba-achat");
   if (b1) b1.onclick = () => formPosition(pos);
-  if (b2) b2.onclick = () => { if ($("#plan")) { $("#plan").scrollIntoView({behavior:"smooth", block:"center"}); return; } formPosition(null, fiche && fiche.statut !== "aucun" ? {ticker:o.ticker, fiche} : {ticker:o.ticker}); };
+  if (b2) b2.onclick = () => { if ($("#plan")) { const b = $("#f-ong button[data-v=trading]"); if (b) b.click(); $("#plan").scrollIntoView({behavior:"smooth", block:"center"}); return; } formPosition(null, fiche && fiche.statut !== "aucun" ? {ticker:o.ticker, fiche} : {ticker:o.ticker}); };
   const b3 = $("#ba-al"); if (b3) b3.onclick = () => formAlerte(o.ticker);
 }
 function fermer(){ etat.sel = null; $("#fiche").classList.remove("on"); $("#fiche").setAttribute("aria-hidden","true"); }
@@ -1958,7 +1955,7 @@ const TITRES = {signaux:"Tendances", marches:"Marchés", etf:"ETF", crypto:"Cryp
 const defilement = {};
 function allerA(tab){
   defilement[etat.tab] = window.scrollY;
-  etat.tab = tab;
+  etat.tab = tab; document.body.dataset.tab = tab;
   document.querySelectorAll("#tabbar button").forEach(x => x.classList.toggle("on", x.dataset.t===tab));
   document.querySelectorAll(".vue").forEach(v => v.classList.toggle("on", v.id==="v-"+tab));
   $("#titre").textContent = TITRES[tab];
@@ -2056,7 +2053,6 @@ $("#seg-vue").onclick = e => { const b=e.target.closest("button"); if(!b || b.da
   etat.per = etat.vue !== "jour" ? "perf_1s" : "var_jour"; ecrire("per", etat.per); etat.tn = 30;
   majVue(); if (D) { tout(); if (dernierDessin && $("#ch")) dessiner(dernierDessin); } };
 majVue();
-$("#seg-mk").onclick = e => { const b=e.target.closest("button"); if(!b) return; etat.mk=b.dataset.v; marches(); };
 $("#seg-p").onclick = e => { const b=e.target.closest("button"); if(!b) return; etat.p=b.dataset.v; document.querySelectorAll("#seg-p button").forEach(x=>x.classList.toggle("on",x===b)); vuePositions(); };
 $("#retour").onclick = () => { if (location.hash) history.back(); else fermer(); };
 $("#etoile").onclick = () => {
