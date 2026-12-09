@@ -113,6 +113,14 @@ h1{font-size:28px;font-weight:700;margin:0;letter-spacing:-.02em}
 .nl li{padding:9px 0;border-bottom:1px solid var(--grid)}.nl li:last-child{border-bottom:0}
 .nl a{color:var(--text-primary);font-size:14px;display:block;margin:3px 0 2px}
 .nl .m{color:var(--text-muted);font-size:12px}
+.une-th{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:2px 0 6px}.une-th::-webkit-scrollbar{display:none}
+.une li{display:grid;grid-template-columns:1fr auto;gap:2px 10px}
+.une li.imp a{font-weight:650;font-size:15px}
+.une .th{font-size:11.5px;color:var(--text-muted)}
+.une .imp-b{font-size:11px;font-weight:650;color:var(--accent);margin-left:6px}
+.une .pill{align-self:start;grid-row:1/span 3;grid-column:2}
+.va-l{display:block;width:100%;text-align:left;padding:9px 0;border-bottom:1px solid var(--grid);background:none;border-left:0;border-right:0;border-top:0;color:inherit;font:inherit}
+.va-l:last-child{border-bottom:0}.va-l b{font-size:12.5px;color:var(--accent)}.va-l span{display:block;font-size:14px;margin:2px 0}.va-l i{font-style:normal;font-size:12px;color:var(--text-muted)}
 .f3{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .f3>div{background:var(--surface-2);border-radius:8px;padding:7px 9px}
 .f3 .k{font-size:11px;color:var(--text-secondary)}.f3 .v{font-weight:600;font-size:13.5px;font-variant-numeric:tabular-nums}
@@ -676,7 +684,7 @@ const cons = c => c==null?"–":c<=1.6?"Achat fort":c<=2.4?"Achat":c<=3.2?"Conse
 const etat = {tab:"signaux", v:"opp", m:"tous", mm:"tous", mk:"hausses", per:"perf_1m", etfm:"tous", nb:25, p:"liste", actu:null, sel:null, tri:"score",
                ec:"setups", tm:"tous", ts:"", tn:30, liq:true};
 const lire = (k,d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
-const ecrire = (k,v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const ecrire = (k,v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} if (k==='favoris'||k==='positions') { clearTimeout(ecrire._t); ecrire._t = setTimeout(()=>publierFavoris(true), 1500); } };
 let favoris = lire("favoris", []);
 etat.tri = lire("tri", "score");
 etat.vue = lire("vue", "jour");
@@ -717,7 +725,7 @@ async function charger(){
     $("#hors").style.display = "block";
   }
   $("#rafr").classList.remove("tourne");
-  if (D) tout();
+  if (D) { tout(); publierFavoris(false); }
   else $("#liste").innerHTML = `<div class="vide">Pas encore de données.<br>Le bot n'a pas encore publié son premier scan.</div>`;
 }
 function majTexte(){
@@ -949,10 +957,12 @@ function vueListe(){
   $("#liste-pos").innerHTML = `
     <div class="entete"><h3>${L.length} action${L.length>1?"s":""} suivie${L.length>1?"s":""}</h3><button class="btn-mini" id="l-ajout">+ Ajouter</button></div>
     ${L.length ? `<div class="t-liste">${L.map(ligneT).join("")}</div>` : `<div class="vide">Ta liste est vide.<br>Touche ☆ dans Tendances ou sur une fiche, ou « + Ajouter ».</div>`}
+    ${actusListe()}
     ${dec.length?`<div class="bloc"><h3>Alertes déclenchées</h3>${dec.map(la).join("")}<button class="lien" id="al-vu">Tout marquer comme vu</button></div>`:""}
     <div class="bloc"><h3>Alertes de prix actives</h3>${act.length?act.map(la).join(""):`<p class="p" style="margin:0">Aucune. Crée une alerte depuis la fiche d'une action (bouton « Alerte »).</p>`}</div>
-    <p class="p" style="margin-top:12px">Ta liste et tes alertes restent sur cet appareil. Pour recevoir les notifications du bot sur une action même app fermée, demande à Claude de l'ajouter à <b>suivi.txt</b>.</p>`;
+    <p class="p" style="margin-top:12px">Ta liste et tes alertes restent sur cet appareil.</p>`;
   brancherT($("#liste-pos"));
+  $("#liste-pos").querySelectorAll(".va-l").forEach(b => b.onclick = () => ouvrir(b.dataset.id));
   $("#liste-pos").querySelectorAll(".al-n").forEach(b => b.onclick = () => ouvrir(b.dataset.id));
   $("#liste-pos").querySelectorAll("[data-sup]").forEach(b => b.onclick = () => supprimerAlerte(b.dataset.sup));
   $("#l-ajout").onclick = () => ouvrirRech();
@@ -1383,8 +1393,49 @@ function marches(){
   $("#bouge").innerHTML = H.length||B.length ? `<div class="bloc"><h3>Ce qui fait bouger le marché <span class="tk">${LVUE()}</span></h3>
     ${H.map(li).join("")}${B.length?`<div class="bg-sep"></div>`:""}${B.map(li).join("")}</div>` : "";
   $("#bouge").querySelectorAll("[data-id]").forEach(b => b.onclick = () => ouvrir(b.dataset.id));
+  if ((D.une||[]).length) { aLaUne(); return; }
   const F = D.fil || {}, cles = Object.keys(F).filter(k => etat.mm==="tous" || k===etat.mm), n = cles.length > 1 ? 6 : 15;
   $("#liste-mk").innerHTML = cles.length ? `<div class="bloc"><h3>Actualités</h3>${cles.map(k=>`${cles.length>1?`<div class="titre-l">${{Paris:"Bourse de Paris",US:"Wall Street"}[k]||k}</div>`:""}<ul class="nl">${listeNews(F[k].slice(0,n))}</ul>`).join("")}</div>` : "";
+}
+
+const THEMES_UNE = ["Banques centrales","Économie","Géopolitique","Entreprises","Matières premières","Crypto","Marchés"];
+function aLaUne(){
+  const U = D.une || [], th = etat.th || "tout", n = etat.uneN || 15;
+  const presents = THEMES_UNE.filter(t => U.some(a => (a.themes||[a.theme]).includes(t)));
+  const L = U.filter(a => th==="tout" || (a.themes||[a.theme]).includes(th));
+  const li = a => { const e = a.ton<=-0.6?"negatif":a.ton>0.25?"positif":a.ton<-0.25?"negatif":"neutre";
+    return `<li class="${a.important?"imp":""}"><span class="th">${esc(a.theme)}${a.important?`<span class="imp-b">Important</span>`:""}</span>
+      <a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.titre)}</a>
+      <span class="m">${esc(a.source||"")} · ${ilYa(a.date)}${a.sources>1?` · repris par ${a.sources} sources`:""}</span>
+      <span class="pill n-${e}">${NEWS[e]}</span></li>`; };
+  $("#liste-mk").innerHTML = `<div class="bloc une"><h3>À la une</h3>
+    <div class="une-th">${["tout",...presents].map(t=>`<button class="chip-f ${th===t?"on":""}" data-th="${esc(t)}">${t==="tout"?"Tout":esc(t)}</button>`).join("")}</div>
+    ${L.length?`<ul class="nl">${L.slice(0,n).map(li).join("")}</ul>`:`<p class="p" style="margin:0">Rien sur ce thème pour l'instant.</p>`}
+    ${L.length>n?`<button class="lien" id="une-plus">Voir ${L.length-n} de plus</button>`:""}
+    <p class="tk" style="margin:8px 0 0">Classement : thème (banques centrales, inflation… d'abord), nombre de médias qui reprennent l'info et fraîcheur.</p></div>`;
+  $("#liste-mk").querySelectorAll("[data-th]").forEach(b => b.onclick = () => { etat.th = b.dataset.th; etat.uneN = 15; aLaUne(); });
+  const pl = $("#une-plus"); if (pl) pl.onclick = () => { etat.uneN = 45; aLaUne(); };
+}
+function actusListe(){
+  const tks = [...new Set([...favoris, ...positions.map(p=>p.ticker||p.t)])], V = D.veille || {};
+  const A = tks.flatMap(t => (V[t]||[]).map(a => ({...a, t}))).filter(a=>a.date).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,8);
+  const actif = !!lire("ntfy_sujet", "");
+  if (!tks.length) return "";
+  return `<div class="bloc"><h3>Dernières actus de ma liste</h3>
+    ${A.length ? A.map(a=>`<button class="va-l" data-id="t:${esc(a.t)}"><b>${esc(cours(a.t)?.nom||a.t)}</b><span>${esc(a.titre)}</span><i>${esc(a.source||"")} · ${ilYa(a.date)}</i></button>`).join("")
+      : `<p class="p" style="margin:0">${actif?"Le bot récupère les articles de ta liste au prochain passage (15 min environ).":"Active les notifications de ta liste dans Réglages : le bot cherchera les articles de tes actions et te préviendra des nouveaux."}</p>`}
+    ${actif||!A.length?"":`<p class="tk" style="margin:8px 0 0">Pour être notifié des nouveaux articles : Réglages, puis « Notifications de ma liste ».</p>`}</div>`;
+}
+async function publierFavoris(force){
+  const sujet = (lire("ntfy_sujet", "") || "").trim();
+  if (!sujet) return false;
+  if (!force && Date.now() - lire("fav_publie", 0) < 6*3600e3) return true;
+  const t = [...new Set([...favoris, ...positions.map(p=>p.ticker||p.t)])].filter(Boolean);
+  try {
+    const r = await fetch(`https://ntfy.sh/${encodeURIComponent(sujet)}-favoris`, {method:"POST", body: JSON.stringify({t}), headers:{"Title":"Liste Bot Bourse","Tags":"memo","Priority":"1"}});
+    if (!r.ok) throw new Error(r.status);
+    ecrire("fav_publie", Date.now()); return true;
+  } catch { return false; }
 }
 
 /* ------------------------------------------------------------------ ETF et crypto */
@@ -1660,6 +1711,12 @@ function infos(){
         <label class="champ"><span>Risque par trade (%)</span><input id="rg-risk" type="number" inputmode="decimal" step="0.1" value="${reglages.risque}"></label>
         <label class="champ"><span>Frais par ordre (€)</span><input id="rg-fr" type="number" inputmode="decimal" step="0.5" value="${reglages.frais}"></label></div>
       <p class="tk">Repère courant : ne pas risquer plus de 1 % du capital par trade, et s'arrêter pour la journée après 3 fois ce montant de pertes. Trade Republic : 1 € par ordre.</p></div>
+    <div class="bloc"><h3>Notifications de ma liste</h3>
+      <p class="p">Le bot cherche toutes les 15 minutes les articles sur les actions de ta liste et de tes positions, et t'envoie une notification pour chaque nouvel article. Entre ton sujet ntfy (le même que dans l'app ntfy), une fois sur chaque appareil.</p>
+      <label class="champ"><span>Sujet ntfy</span><input id="rg-ntfy" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ton sujet ntfy" value="${esc(lire("ntfy_sujet",""))}"></label>
+      <button class="btn sec" id="rg-ntfy-ok">${lire("ntfy_sujet","")?"Renvoyer ma liste":"Activer"}</button>
+      <p class="tk" id="rg-ntfy-st">${lire("ntfy_sujet","") ? `Activé · liste envoyée ${lire("fav_publie",0)?ilYa(new Date(lire("fav_publie",0)).toISOString()):"jamais"}` : "Désactivé"}</p>
+      <p class="tk" style="margin:0">Ta liste part sur un canal privé « ton sujet-favoris » que seul le bot lit ; le sujet reste sur cet appareil. Les articles trouvés apparaissent aussi dans Suivi, Ma liste.</p></div>
     ${S.length?`<details class="bloc pli"><summary>Sources des actualités · ${S.filter(x=>x.ok).length}/${S.length} actives</summary><div class="src">${S.map(s=>`<div><span class="${s.ok?"ok":"ko"}">${esc(s.nom)}</span><span class="tk">${s.ok?`${s.articles} art. · ${age(s.age_min)}`:"sans réponse"}</span></div>`).join("")}</div></details>`:""}
     <div class="bloc"><h3>Sauvegarde (positions, liste, alertes, notes)</h3>
       <p class="p">Tes positions et réglages restent sur ce téléphone. Copie-les régulièrement (Notes, mail…) pour pouvoir les restaurer.</p>
@@ -1677,6 +1734,13 @@ function infos(){
     <p class="p" style="text-align:center;margin-top:14px"><a href="ordinateur.html">Version ordinateur</a></p>`;
   const rg = () => { reglages = {capital: +$("#rg-cap").value || 0, risque: +$("#rg-risk").value || 1, frais: +$("#rg-fr").value || 0}; ecrire("reglages", reglages); };
   ["#rg-cap","#rg-risk","#rg-fr"].forEach(k => $(k).onchange = rg);
+  $("#rg-ntfy-ok").onclick = async () => {
+    const v = $("#rg-ntfy").value.trim().replace(/^https?:\/\/ntfy\.sh\//,"");
+    ecrire("ntfy_sujet", v);
+    if (!v) { $("#rg-ntfy-st").textContent = "Désactivé"; return; }
+    $("#rg-ntfy-st").textContent = "Envoi de ta liste…";
+    $("#rg-ntfy-st").textContent = await publierFavoris(true) ? `Activé · ${favoris.length + positions.length} action(s) envoyée(s). Premières notifications d'ici 15 à 30 min.` : "Échec de l'envoi : vérifie ta connexion et réessaie.";
+  };
   $("#vers-tests").onclick = () => allerA("strategies");
   $("#sauv").onclick = async () => {
     const txt = JSON.stringify({positions, clotures, favoris, stratsOff, alertes, notes, reglages, version:2});

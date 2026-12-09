@@ -37,6 +37,8 @@ import lundi as ld
 from strategie import STRATEGIES, classement, fiche_neutre, rentabilite, stats_globales
 import ecran as ec
 import financiers as fi
+import une
+import veille
 from univers import CRYPTO, DEVISES, ETF, MARCHES, construire_univers
 
 ICI = Path(__file__).resolve().parent
@@ -664,7 +666,25 @@ def publier(etat: dict, args) -> Path:
         except Exception as e:  # noqa: BLE001
             print(f"  ! liste du lundi : {e}")
 
+    a_la_une, veille_par, nouveaux = [], {}, []
+    if not args.sans_news:
+        try:
+            a_la_une = une.construire(flux, args.demo)
+            print(f"  À la une : {len(a_la_une)} sujets ({sum(x['important'] for x in a_la_une)} importants)")
+        except Exception as e:  # noqa: BLE001
+            print(f"  ! fil à la une : {e}")
+        try:
+            tks = [t for t in veille.liste(None if args.demo else os.environ.get("NTFY_TOPIC"), charger_suivi()) if t in etat["prix"]]
+            noms = {t: (etat["prix"][t][0], etat["prix"][t][1]) for t in tks}
+            if args.demo:
+                veille_par = {t: news_demo(t, noms[t][0], rng)[:4] for t in tks}
+            else:
+                veille_par, nouveaux = veille.collecter(tks, noms)
+        except Exception as e:  # noqa: BLE001
+            print(f"  ! veille de ta liste : {e}")
+
     payload = {
+        "une": a_la_une, "veille": veille_par,
         "opportunites": resultats, "global": etat["global"], "marches": etat["ctx"], "fil": fil,
         "poids": score.POIDS, "sources": sources, "strategies": strategies, "prix": etat["prix"],
         "fx": {c: round(float(etat["donnees"][t]["Close"].dropna().iloc[-1]), 5) for t, c in DEVISES_FX.items() if t in etat["donnees"]},
@@ -707,7 +727,7 @@ def publier(etat: dict, args) -> Path:
             json.dumps(nettoyer({"entrees": journal}), ensure_ascii=False), encoding="utf-8")
     if not args.demo and not args.maintenant:   # pas de notification pendant un test à date simulée
         n = notif.notifier(resultats, nw._cle, os.environ.get("APP_URL"), actifs["ETF"] + actifs["Crypto"], liste_lundi,
-                            None, strategies, etat.get("ecran"), radar)
+                            None, strategies, etat.get("ecran"), radar, nouveaux)
         if n:
             print(f"  {n} notification(s) envoyée(s) sur l'iPhone")
 

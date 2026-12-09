@@ -216,9 +216,22 @@ def evenements_lundi(lundi: dict | None) -> list[dict]:
     return ev
 
 
+def evenements_veille(veille: list[dict] | None) -> list[dict]:
+    """Une notification par nouvel article sur une action de ta liste (favoris, positions)."""
+    out = []
+    for a in (veille or [])[:12]:
+        fort = a.get("grave") or abs(a.get("score") or 0) >= 0.5
+        sens = "rotating_light" if a.get("grave") else "chart_with_upwards_trend" if (a.get("score") or 0) > 0.3 \
+            else "chart_with_downwards_trend" if (a.get("score") or 0) < -0.3 else "newspaper"
+        out.append({"cle": f"fav:{a['ticker']}:{a['cle']}", "ticker": a["ticker"], "priorite": 4 if fort else 3,
+                    "titre": f"{a.get('nom') or a['ticker']} : nouvel article",
+                    "message": f"{a['titre']} · {a.get('source') or ''}".strip(" ·"), "tags": [sens]})
+    return out
+
+
 def notifier(resultats: list[dict], cle_titre, url_app: str | None = None, actifs: list[dict] | None = None,
              lundi: dict | None = None, portefeuilles: dict | None = None, strategies: dict | None = None,
-             ecran: dict | None = None, radar: dict | None = None) -> int:
+             ecran: dict | None = None, radar: dict | None = None, veille: list[dict] | None = None) -> int:
     """Envoie les événements jamais notifiés. Renvoie le nombre de notifications envoyées."""
     if not os.environ.get("NTFY_TOPIC"):
         return 0
@@ -229,7 +242,7 @@ def notifier(resultats: list[dict], cle_titre, url_app: str | None = None, actif
         deja = {}
     maintenant = time.time()
     deja = {k: t for k, t in deja.items() if maintenant - t < 5 * 86400}
-    nouveaux = [e for e in evenements(resultats, cle_titre) + evenements_actifs(actifs) + evenements_lundi(lundi) + evenements_portefeuilles(portefeuilles, strategies) + evenements_resume(ecran, radar) if e["cle"] not in deja]
+    nouveaux = [e for e in evenements(resultats, cle_titre) + evenements_actifs(actifs) + evenements_lundi(lundi) + evenements_portefeuilles(portefeuilles, strategies) + evenements_resume(ecran, radar) + evenements_veille(veille) if e["cle"] not in deja]
     nouveaux.sort(key=lambda e: -e["priorite"])
     envoyes = 0
     for e in nouveaux[:MAX_PAR_PASSAGE]:
