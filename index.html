@@ -545,6 +545,26 @@ h1{font-size:28px}
 .ck li.ok::before{content:"✓";background:var(--good-bg);color:var(--good)}
 .ck li.moy::before{content:"~";background:var(--warning-bg);color:var(--warning)}
 .ck li.ko::before{content:"✕";background:var(--critical-bg);color:var(--critical)}
+/* ============ façon Baggr */
+.barres{width:100%;height:auto;display:block;margin-top:8px}
+.courbes{width:100%;height:auto;display:block;margin-top:6px}
+.desc summary{font-size:14px;line-height:1.5;cursor:pointer;color:var(--text-primary);list-style:none}
+.desc summary::-webkit-details-marker{display:none}
+.desc[open] summary{display:none}
+.desc p{font-size:14px;line-height:1.55;margin:0}
+.ana{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.ana div{background:var(--surface-2);border-radius:12px;padding:9px 11px;display:flex;flex-direction:column;gap:2px;font-size:12.5px;color:var(--text-secondary)}
+.ana b{font-size:17px;color:var(--text-primary);font-variant-numeric:tabular-nums}
+.pf-a .pl-g div{flex-wrap:wrap}
+.pf-a select{margin-left:auto;font:inherit;font-size:13.5px;padding:6px 8px;border-radius:9px;border:1px solid var(--border);background:var(--surface-1);color:var(--text-primary)}
+.reps{display:grid;grid-template-columns:1fr;gap:12px;margin-top:12px}
+.rep .k{font-size:12.5px;color:var(--text-secondary);font-weight:600;margin-bottom:4px}
+.rep-l{display:grid;grid-template-columns:minmax(0,9em) 1fr 3em;align-items:center;gap:8px;font-size:13px;padding:2px 0}
+.rep-l span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rep-l span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.rep-l i{height:8px;border-radius:4px;background:var(--surface-2);overflow:hidden}
+.rep-l b{display:block;height:100%;background:var(--series-1);border-radius:4px}
+@media (min-width:900px){.reps{grid-template-columns:repeat(3,1fr)}}
 </style>
 </head>
 <body>
@@ -1004,6 +1024,175 @@ function brancherPlan(t){
 }
 let notes = lire("notes", {});
 
+
+/* ================================================================== devises */
+const DEV_M = {US:"USD", "ETF US":"USD", Japon:"JPY"};
+function devDe(m){ return DEV_M[m] || "EUR"; }
+function versEur(x, m, taux){ const d = devDe(m); if (x == null || d === "EUR") return x; const r = taux ?? D.fx?.[d]; return r ? x / r : x; }
+const SYM = {EUR:"€", USD:"$", JPY:"¥", GBP:"£", CHF:"CHF", GBp:"p"};
+function grand(x, dev){
+  if (x == null) return "–"; const a = Math.abs(x), s = SYM[dev] || dev || "";
+  const f = (v,u) => `${num(v, Math.abs(v) < 10 ? 2 : 1)} ${u}${s}`;
+  return a >= 1e12 ? f(x/1e12,"T") : a >= 1e9 ? f(x/1e9,"Md") : a >= 1e6 ? f(x/1e6,"M") : a >= 1e3 ? f(x/1e3,"k") : `${num(x,2)} ${s}`;
+}
+
+/* ================================================================== fiche entreprise (façon Baggr) */
+const RECO = {strong_buy:"Achat fort", buy:"Achat", hold:"Conserver", underperform:"Sous-performance", sell:"Vente", strong_sell:"Vente forte", none:"–"};
+const METRIQUES = {
+  ca:{t:"Chiffre d'affaires"}, rn:{t:"Résultat net"}, marge:{t:"Marge nette", pct:true}, bpa:{t:"Bénéfice par action", unit:true},
+  fcf:{t:"Flux de trésorerie libre"}, dn:{t:"Dette nette"}, cp:{t:"Capitaux propres"},
+};
+etat.metF = "ca";
+function serieF(F, k){
+  const C = F.comptes || {}, n = (F.annees||[]).length;
+  if (k === "marge") return (C.ca||[]).map((v,i)=> v && C.rn?.[i]!=null ? C.rn[i]/v : null);
+  if (k === "dn") return Array.from({length:n}, (_,i) => C.dette?.[i]!=null ? C.dette[i] - (C.cash?.[i]||0) : null);
+  return C[k] || [];
+}
+function barres(an, vals, fmt){
+  const W = 320, H = 150, b = 26, pad = 18, n = an.length; if (!n) return "";
+  const v = vals.map(x => x ?? 0), mx = Math.max(0, ...v), mn = Math.min(0, ...v), rg = (mx - mn) || 1;
+  const y = x => b + (mx - x) / rg * (H - b - pad), y0 = y(0), w = (W - 20) / n;
+  return `<svg viewBox="0 0 ${W} ${H}" class="barres" role="img">
+    <line x1="0" x2="${W}" y1="${y0}" y2="${y0}" stroke="var(--border)"/>
+    ${v.map((x,i) => { const X = 10 + i*w + w*0.18, ww = w*0.64, top = Math.min(y(x), y0), h = Math.max(1, Math.abs(y(x) - y0));
+      return `<rect x="${X}" y="${top}" width="${ww}" height="${h}" rx="4" fill="${vals[i]==null?"var(--neutral-bg)":x>=0?"var(--series-1)":"var(--critical)"}"/>
+      <text x="${X+ww/2}" y="${x>=0?top-5:top+h+12}" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">${vals[i]==null?"":fmt(vals[i])}</text>
+      <text x="${X+ww/2}" y="${H-3}" text-anchor="middle" font-size="11" fill="var(--text-muted)">${an[i]}</text>`; }).join("")}
+  </svg>`;
+}
+function rendreEntreprise(F, c){
+  const el = $("#entreprise"); if (!el) return;
+  if (!F) { el.innerHTML = `<div class="bloc"><h3>L'entreprise</h3><p class="p" style="margin:0">Données financières pas encore récupérées pour cette action. Elles arrivent au fil des passages du bot (quelques centaines d'entreprises par passage).</p></div>`; return; }
+  const dv = F.devf || F.dev || devDe(c.marche), dc = F.dev || devDe(c.marche);
+  const pc = x => x==null ? "–" : pct(x,1).replace("+","");
+  const cel = (k, v, s) => `<div><div class="k">${k}</div><div class="v">${v}</div>${s?`<div class="s">${s}</div>`:""}</div>`;
+  const pot = F.obj && c.close ? F.obj / c.close - 1 : null;
+  const an = F.annees || [], m = METRIQUES[etat.metF] ? etat.metF : "ca", ser = serieF(F, m);
+  const fmt = METRIQUES[m].pct ? (x => pct(x,0).replace("+","")) : METRIQUES[m].unit ? (x => num(x,2)) : (x => grand(x, "").trim());
+  const prem = ser.find(x=>x!=null&&x>0), der = [...ser].reverse().find(x=>x!=null), nA = ser.filter(x=>x!=null).length;
+  const tcam = !METRIQUES[m].pct && prem && der > 0 && nA > 1 ? Math.pow(der/prem, 1/(nA-1)) - 1 : null;
+  const divs = (F.div||[]), parAn = {}; divs.forEach(([d,v]) => { parAn[d.slice(0,4)] = (parAn[d.slice(0,4)]||0) + v; });
+  el.innerHTML = `
+    <div class="bloc"><h3>L'entreprise</h3>
+      ${F.desc?`<details class="desc"><summary>${esc(F.desc.slice(0,170))}${F.desc.length>170?"…":""}</summary><p>${esc(F.desc)}</p></details><p class="tk" style="margin:2px 0 8px">Description fournie en anglais par Yahoo Finance.</p>`:""}
+      <div class="grille g3">${cel("Pays", esc(F.pays||"–"))}${cel("Activité", esc(F.ind||E[c.t]?.sec||"–"))}${cel("Effectif", F.eff?num(F.eff,0):"–")}
+        ${cel("Capitalisation", grand(F.cap, dc))}${cel("Valeur d'entreprise", grand(F.ve, dc))}${cel("Bêta", num(F.beta,2), F.beta?(F.beta>1.2?"plus volatile que le marché":F.beta<0.8?"moins volatile":"proche du marché"):"")}</div>
+      ${F.site?`<a class="lien" href="${esc(F.site)}" target="_blank" rel="noopener">Site de l'entreprise</a>`:""}</div>
+    <div class="bloc"><h3>Valorisation</h3>
+      <div class="grille g3">${cel("PER", num(F.per,1), "cours / bénéfice 12 mois")}${cel("PER prévisionnel", num(F.perp,1), "sur le bénéfice attendu")}${cel("Cours / valeur comptable", num(F.pb,2))}
+        ${cel("VE / EBITDA", num(F.ve_ebitda,1))}${cel("Rendement du dividende", pc(F.rdt))}${cel("Part du bénéfice distribuée", pc(F.distrib))}</div>
+      ${F.obj?`<div class="ana"><div><span>Objectif moyen des analystes</span><b>${num(F.obj,2)} ${SYM[dc]||""}</b><span class="${pot>=0?"pos":"neg"}">${pct(pot,0)} de potentiel</span></div>
+        <div><span>Fourchette</span><b>${num(F.obj_bas,0)} – ${num(F.obj_haut,0)}</b><span>${F.n_ana||"?"} analyste${(F.n_ana||0)>1?"s":""} · ${RECO[F.reco]||esc(F.reco||"–")}</span></div></div>
+        <p class="tk" style="margin:6px 0 0">Les objectifs d'analystes sont souvent optimistes et changent avec le cours : un repère, pas une prévision.</p>`:""}</div>
+    <div class="bloc"><h3>Rentabilité et santé</h3>
+      <div class="grille g3">${cel("Marge brute", pc(F.marge_brute))}${cel("Marge opérationnelle", pc(F.marge_op))}${cel("Marge nette", pc(F.marge_nette))}
+        ${cel("Rentabilité des capitaux (ROE)", pc(F.roe))}${cel("Croissance du chiffre d'affaires", F.croiss_ca==null?"–":pct(F.croiss_ca,1), "sur un an")}${cel("Dette / capitaux propres", F.dette_cp==null?"–":num(F.dette_cp/100,2), F.dette_cp==null?"":F.dette_cp>150?"endettement élevé":F.dette_cp<50?"endettement faible":"endettement modéré")}</div></div>
+    ${an.length?`<div class="bloc"><h3>Comptes annuels <span class="tk">en ${esc(dv)}</span></h3>
+      <div class="chips-f" id="met-f">${Object.entries(METRIQUES).filter(([k])=>serieF(F,k).some(x=>x!=null)).map(([k,x])=>`<button class="chip-f ${k===m?"on":""}" data-v="${k}">${x.t}</button>`).join("")}</div>
+      ${barres(an, ser, fmt)}
+      ${tcam!=null?`<p class="tk" style="margin:4px 0 0">${METRIQUES[m].t} : ${pct(tcam,1)} par an en moyenne sur ${nA-1} an${nA>2?"s":""}.</p>`:""}</div>`:""}
+    ${divs.length?`<div class="bloc"><h3>Dividendes</h3>
+      <div class="pl-g">${Object.entries(parAn).sort().reverse().slice(0,3).map(([a,v])=>`<div><span>${a}</span><b>${num(v,2)} ${SYM[dc]||""}</b></div>`).join("")}</div>
+      <p class="tk" style="margin:6px 0 0">Derniers versements : ${divs.slice(-4).reverse().map(([d,v])=>`${dateFr(d)} (${num(v,2)})`).join(", ")}. Par action, montant brut.</p></div>`:""}`;
+  const mf = $("#met-f"); if (mf) mf.onclick = e => { const b = e.target.closest("button"); if (!b) return; etat.metF = b.dataset.v; rendreEntreprise(F, c); };
+}
+
+/* ================================================================== portefeuille avancé */
+etat.bench = lire("bench", "^FCHI");
+const BENCH = {"^FCHI":"CAC 40", "^GSPC":"S&P 500", "^GDAXI":"DAX", "^STOXX50E":"Euro Stoxx 50"};
+function asof(h, d){ // dernier cours connu à la date d (h : historique trié)
+  if (!h) return null; let lo = 0, hi = h.d.length - 1, r = -1;
+  while (lo <= hi) { const mid = (lo+hi)>>1; if (h.d[mid] <= d) { r = mid; lo = mid+1; } else hi = mid-1; }
+  return r >= 0 ? h.c[r] : null;
+}
+async function perfPortefeuille(){
+  const lots = [...positions.map(p=>({...p, fin:null})), ...clotures.map(c=>({...c, fin:c.date_vente}))].filter(l=>l.date && l.quantite>0);
+  if (!lots.length) return null;
+  const tks = [...new Set(lots.map(l=>l.ticker))];
+  const [H, B, US, JP] = await Promise.all([Promise.all(tks.map(chargerHist)), chargerHist(etat.bench), chargerHist("EURUSD=X"), chargerHist("EURJPY=X")]);
+  const HH = Object.fromEntries(tks.map((t,i)=>[t,H[i]]));
+  if (!B) return null;
+  const debut = lots.map(l=>l.date).sort()[0], jours = B.d.filter(d=>d >= debut);
+  const fx = (m, d) => { const dv = devDe(m); return dv==="USD" ? asof(US,d) : dv==="JPY" ? asof(JP,d) : 1; };
+  const eur = (x, m, d) => { const r = fx(m,d); return r ? x / r : x; };
+  const fr = reglages.frais || 0;
+  let Vp = 0, twr = 1; const courbe = [], bench = [], b0 = asof(B, jours[0]);
+  for (const d of jours) {
+    let V = 0, CF = 0;
+    lots.forEach(l => {
+      const actif = l.date <= d && (!l.fin || l.fin > d);
+      if (actif) { const px = asof(HH[l.ticker], d) ?? l.prix; V += eur(px * l.quantite, l.marche, d); }
+      if (l.date === d || (l.date < jours[0] && d === jours[0])) CF += eur(l.prix * l.quantite, l.marche, d) + fr;
+      if (l.fin && l.fin === d) CF -= eur(l.vente * l.quantite, l.marche, d) - fr;
+    });
+    const r = Vp > 0 ? (V - CF) / Vp - 1 : (CF > 0 ? V / CF - 1 : 0);
+    twr *= 1 + (isFinite(r) ? r : 0); Vp = V;
+    courbe.push(twr); bench.push(asof(B, d) / b0);
+  }
+  return {jours, courbe, bench, debut};
+}
+function courbes(P){
+  const W = 340, H = 160, pad = 22, n = P.jours.length; if (n < 2) return "";
+  const all = [...P.courbe, ...P.bench], mx = Math.max(...all), mn = Math.min(...all), rg = (mx-mn)||1;
+  const x = i => i/(n-1)*(W-8)+4, y = v => 8 + (mx - v)/rg*(H-pad-8);
+  const path = s => s.map((v,i)=>`${i?"L":"M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" class="courbes" role="img" aria-label="Performance du portefeuille comparée à l'indice">
+    <line x1="4" x2="${W-4}" y1="${y(1)}" y2="${y(1)}" stroke="var(--border)" stroke-dasharray="3 3"/>
+    <path d="${path(P.bench)}" fill="none" stroke="var(--text-muted)" stroke-width="2"/>
+    <path d="${path(P.courbe)}" fill="none" stroke="var(--series-1)" stroke-width="2.5"/>
+    <text x="4" y="${H-4}" font-size="11" fill="var(--text-muted)">${dateFr(P.jours[0])}</text><text x="${W-4}" y="${H-4}" font-size="11" fill="var(--text-muted)" text-anchor="end">${dateFr(P.jours[n-1])}</text>
+  </svg>`;
+}
+function repartition(titre, parts){
+  const tot = Object.values(parts).reduce((a,b)=>a+b,0); if (!tot) return "";
+  return `<div class="rep"><div class="k">${titre}</div>${Object.entries(parts).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="rep-l"><span>${esc(k)}</span><i><b style="width:${v/tot*100}%"></b></i><span>${Math.round(v/tot*100)} %</span></div>`).join("")}</div>`;
+}
+async function blocPortefeuille(){
+  const el = $("#pf-avance"); if (!el) return;
+  const annee = new Date().getFullYear().toString();
+  let val = 0, inv = 0; const parSec = {}, parMarche = {}, parDev = {};
+  positions.forEach(p => { const e = etatPosition(p), v = versEur(e.last*p.quantite, p.marche), i = versEur(p.prix*p.quantite, p.marche);
+    val += v; inv += i; const sec = E[p.ticker]?.sec || (trouverActif(p.ticker) ? "ETF et cryptos" : "Autre");
+    parSec[sec] = (parSec[sec]||0) + v; parMarche[p.marche] = (parMarche[p.marche]||0) + v; parDev[devDe(p.marche)] = (parDev[devDe(p.marche)]||0) + v; });
+  const fr = reglages.frais || 0;
+  const realise = clotures.reduce((s,c)=>s + versEur((c.vente-c.prix)*c.quantite, c.marche) - 2*fr, 0);
+  const realAn = clotures.filter(c=>(c.date_vente||"").startsWith(annee)).reduce((s,c)=>s + versEur((c.vente-c.prix)*c.quantite, c.marche) - 2*fr, 0);
+  const impot = Math.max(0, realAn) * 0.314;
+  el.innerHTML = `<div class="bloc pf-a"><h3>Mon portefeuille <span class="tk">en euros</span></h3>
+    <div class="pl-g">
+      <div><span>Valeur actuelle</span><b>${num(val,0)} €</b></div><div><span>Investi</span><b>${num(inv,0)} €</b></div>
+      <div><span>Plus-value latente</span><b class="${val>=inv?"pos":"neg"}">${val-inv>=0?"+":""}${num(val-inv,0)} € (${pct(inv?val/inv-1:0,1)})</b></div>
+      <div><span>Réalisé (total)</span><b class="${realise>=0?"pos":"neg"}">${realise>=0?"+":""}${num(realise,0)} €</b></div>
+      <div><span>Réalisé ${annee}</span><b class="${realAn>=0?"pos":"neg"}">${realAn>=0?"+":""}${num(realAn,0)} €</b></div>
+      <div><span>Impôt estimé ${annee}</span><b>${num(impot,0)} €</b></div>
+      <div id="pf-div"><span>Dividendes perçus</span><b>…</b></div><div><span>Frais payés</span><b>${num((positions.length + clotures.length*2)*fr,0)} €</b></div>
+    </div>
+    <p class="tk" style="margin:6px 0 10px">Impôt : 31,4 % (flat tax 2026) sur le gain net réalisé de l'année, frais déduits. Montants convertis au cours de change du jour.</p>
+    <div class="su-t"><h3 style="margin:0">Performance</h3><select id="pf-bench" aria-label="Indice de comparaison">${Object.entries(BENCH).map(([k,v])=>`<option value="${k}" ${k===etat.bench?"selected":""}>vs ${v}</option>`).join("")}</select></div>
+    <div id="pf-perf"><p class="p">Calcul en cours…</p></div>
+    <div class="reps">${repartition("Par secteur", parSec)}${repartition("Par marché", parMarche)}${repartition("Par devise", parDev)}</div>
+  </div>`;
+  $("#pf-bench").onchange = ev => { etat.bench = ev.target.value; ecrire("bench", etat.bench); blocPortefeuille(); };
+  // dividendes perçus (montant brut par action × quantité détenue à la date de détachement)
+  const lots = [...positions, ...clotures];
+  const H = await Promise.all([...new Set(lots.map(l=>l.ticker))].map(async t => [t, await chargerHist(t)]));
+  const HF = Object.fromEntries(H);
+  let dvd = 0, avenir = 0;
+  lots.forEach(l => { const dv = HF[l.ticker]?.fin?.div || [];
+    dv.forEach(([d,v]) => { if (d > l.date && (!l.date_vente || d <= l.date_vente)) dvd += versEur(v*l.quantite, l.marche); });
+    if (!l.date_vente) { const an = dv.filter(([d])=> d >= new Date(Date.now()-365*864e5).toISOString().slice(0,10)).reduce((s,[,v])=>s+v,0); avenir += versEur(an*l.quantite, l.marche); } });
+  const pd = $("#pf-div"); if (pd) pd.innerHTML = `<span>Dividendes perçus</span><b>${num(dvd,0)} €</b>${avenir?`<span class="tk">≈ ${num(avenir,0)} €/an attendus</span>`:""}`;
+  try {
+    const P = await perfPortefeuille();
+    const pp = $("#pf-perf"); if (!pp) return;
+    if (!P || P.jours.length < 2) { pp.innerHTML = `<p class="p" style="margin:6px 0">La courbe apparaîtra après au moins deux jours de bourse avec une position.</p>`; return; }
+    const a = P.courbe.at(-1) - 1, b = P.bench.at(-1) - 1;
+    pp.innerHTML = `<div class="legend" style="margin-top:6px"><span><i style="background:var(--series-1)"></i>Mon portefeuille <b class="${a>=0?"pos":"neg"}">${pct(a,1)}</b></span><span><i style="background:var(--text-muted)"></i>${BENCH[etat.bench]} <b class="${b>=0?"pos":"neg"}">${pct(b,1)}</b></span></div>
+      ${courbes(P)}<p class="tk" style="margin:4px 0 0">Depuis ton premier achat (${dateFr(P.debut)}). Performance pondérée par le temps : tes apports et retraits ne la faussent pas. ${a>b?"Tu fais mieux que l'indice.":"L'indice fait mieux sur la période."}</p>`;
+  } catch (e) { const pp = $("#pf-perf"); if (pp) pp.innerHTML = `<p class="p">Courbe indisponible pour le moment.</p>`; }
+}
+
 /* ------------------------------------------------------------------ portefeuilles du mois */
 etat.pfS = lire("pf_strat", "momentum"); etat.pfM = lire("pf_marche", null);
 function rendrePortef(){
@@ -1360,6 +1549,7 @@ function vuePositions(){
     </button>`; }).join("");
   const reel = clotures.reduce((s,c)=>{ s[c.marche]=(s[c.marche]||0)+(c.vente-c.prix)*c.quantite; return s; },{});
   $("#liste-pos").innerHTML = `
+    ${positions.length||clotures.length?`<div id="pf-avance"></div>`:""}
     ${positions.length?`<div class="tiles" style="margin-bottom:10px">${resume}</div>`:""}
     <div class="entete"><h3>${positions.length} position(s) ouverte(s)</h3><button class="btn-mini" id="ajout-pos">+ Ajouter</button></div>
     ${cartes || `<div class="vide">Aucune position.<br>Ouvre une opportunité et touche « J'ai acheté », ou ajoute une action avec « + Ajouter ».</div>`}
@@ -1367,6 +1557,7 @@ function vuePositions(){
       ${clotures.slice().reverse().slice(0,20).map(c=>`<div class="jr"><span>${esc(c.nom)} <span class="tk">${dateFr(c.date_vente)}</span></span><span class="${c.vente>=c.prix?"pos":"neg"}">${pct(c.vente/c.prix-1)} · ${argent((c.vente-c.prix)*c.quantite,c.marche)}</span></div>`).join("")}</div>`:""}
     <p class="p" style="margin-top:12px">Tes positions sont enregistrées uniquement sur ce téléphone. Pense à les sauvegarder depuis l'onglet Infos.</p>`;
   $("#ajout-pos").onclick = () => formRecherche();
+  blocPortefeuille();
   $("#liste-pos").querySelectorAll(".pos-c").forEach(b => b.onclick = () => formPosition(+b.dataset.i));
 }
 function vueSuivies(){
@@ -1603,6 +1794,7 @@ function ficheSimple(t, silencieux){
       ${nw?.explication_ia?`<p class="p" style="margin:0 0 6px;color:var(--text-primary)">${esc(nw.explication_ia)}</p>`:""}
       ${nw?.news?.length ? `<ul class="nl">${listeNews(nw.news.slice(0,5))}</ul>` : `<p class="p" style="margin:0">Pas d'article récent repéré par le bot pour cette action.</p>`}
       <a class="lien" href="https://news.google.com/search?q=${encodeURIComponent(o.nom.replace(/\(.*\)/,"")+" action")}&hl=fr" target="_blank" rel="noopener">Chercher les dernières actualités</a></div>
+    <div id="entreprise"><div class="bloc"><h3>L'entreprise</h3><p class="p" style="margin:0">Chargement des données financières…</p></div></div>
     <div class="grille g3">
       <div><div class="k">Volume du jour</div><div class="v">×${num(e.vr,1)}</div><div class="s">par rapport à la moyenne</div></div>
       <div><div class="k">Amplitude moyenne</div><div class="v">${pct(e.atr,1).replace("+","")}</div><div class="s">par séance (ATR)</div></div>
@@ -1624,6 +1816,7 @@ function ficheSimple(t, silencieux){
   $("#fiche").classList.add("on"); $("#fiche").setAttribute("aria-hidden","false");
   if (!silencieux) $("#fiche").scrollTop = 0;
   requestAnimationFrame(() => graphe(o));
+  chargerHist(t).then(h => { if (etat.sel === o.id) rendreEntreprise(h?.fin, {...c, t}); });
 }
 function barreAction(o){
   const pos = positions.findIndex(p=>p.ticker===o.ticker), fiche = o.id && !o.id.startsWith("t:") ? o : null;

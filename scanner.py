@@ -36,6 +36,7 @@ import journal as jr
 import lundi as ld
 from strategie import STRATEGIES, classement, fiche_neutre, rentabilite, stats_globales
 import ecran as ec
+import financiers as fi
 from univers import CRYPTO, DEVISES, ETF, MARCHES, construire_univers
 
 ICI = Path(__file__).resolve().parent
@@ -257,13 +258,17 @@ def charger_suivi() -> list[str]:
 FICHIERS_APP = ["index.html", "sw.js", "manifest.webmanifest", "apple-touch-icon.png", "icon-192.png", "icon-512.png"]
 
 
+DEVISES_FX = {"EURUSD=X": "USD", "EURJPY=X": "JPY"}   # pour convertir le portefeuille en euros
+
+
 def fichier_hist(tk: str) -> str:
     return re.sub(r"[^A-Za-z0-9.\-]", "_", tk)
 
 
-def ecrire_historiques(donnees: dict, dossier: Path, jours: int = 780, intraday: dict | None = None):
-    """Un fichier par action (3 ans de bougies journalières + 5 jours en 15 min) pour les graphiques de l'app."""
-    intraday = intraday or {}
+def ecrire_historiques(donnees: dict, dossier: Path, jours: int = 780, intraday: dict | None = None,
+                       financiers: dict | None = None):
+    """Un fichier par action (3 ans de bougies journalières + 5 jours en 15 min + données financières)."""
+    intraday, financiers = intraday or {}, financiers or {}
     d = dossier / "hist"
     d.mkdir(parents=True, exist_ok=True)
     r = lambda x: round(float(x), 4 if abs(x) < 20 else 2)
@@ -280,7 +285,9 @@ def ecrire_historiques(donnees: dict, dossier: Path, jours: int = 780, intraday:
                             "o": [r(v) for v in z["Open"]], "h": [r(v) for v in z["High"]],
                             "l": [r(v) for v in z["Low"]], "c": [r(v) for v in z["Close"]],
                             "v": [int(v) if v == v else 0 for v in z["Volume"]]}
-            (d / f"{fichier_hist(tk)}.json").write_text(json.dumps(obj, separators=(",", ":")), encoding="utf-8")
+            if financiers.get(tk):
+                obj["fin"] = financiers[tk]
+            (d / f"{fichier_hist(tk)}.json").write_text(json.dumps(obj, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
         except Exception as e:  # noqa: BLE001
             print(f"  ! historique {tk} : {e}")
 
@@ -393,7 +400,7 @@ def preparer(args) -> dict:
 
     print("2/3 Cours…")
     actifs_def = {**ETF, **CRYPTO}
-    tickers = list(univers) + indices + [t for t in actifs_def if t not in univers]
+    tickers = list(univers) + indices + [t for t in actifs_def if t not in univers] + list(DEVISES_FX)
     if args.demo:
         donnees = donnees_demo(tickers)
     else:
@@ -660,6 +667,7 @@ def publier(etat: dict, args) -> Path:
     payload = {
         "opportunites": resultats, "global": etat["global"], "marches": etat["ctx"], "fil": fil,
         "poids": score.POIDS, "sources": sources, "strategies": strategies, "prix": etat["prix"],
+        "fx": {c: round(float(etat["donnees"][t]["Close"].dropna().iloc[-1]), 5) for t, c in DEVISES_FX.items() if t in etat["donnees"]},
         "devises": DEVISES, "radar": radar, "lundi": liste_lundi, "ecran": etat.get("ecran"), "actifs": actifs, "recherche_actifs": etat.get("recherche_actifs"),
         "journal": [e for e in journal if e["statut"] in ("en_attente", "en_cours")][-60:]
                    + [e for e in journal if e["statut"] not in ("en_attente", "en_cours")][-40:],
@@ -688,7 +696,13 @@ def publier(etat: dict, args) -> Path:
             except Exception as e:  # noqa: BLE001
                 print(f"  ! intraday indisponible : {e}")
                 intra = {}
-        ecrire_historiques(etat["donnees"], Path(args.site), intraday=intra)
+        actions = [t for t, v in etat["prix"].items() if v[1] in MARCHES.values() or v[1] in ("Paris", "US", "Allemagne", "Europe", "Japon")]
+        try:
+            fin = fi.completer(actions, demo=args.demo)
+        except Exception as e:  # noqa: BLE001
+            print(f"  ! données financières : {e}")
+            fin = {}
+        ecrire_historiques(etat["donnees"], Path(args.site), intraday=intra, financiers=fin)
         (Path(args.site) / "journal.json").write_text(
             json.dumps(nettoyer({"entrees": journal}), ensure_ascii=False), encoding="utf-8")
     if not args.demo and not args.maintenant:   # pas de notification pendant un test à date simulée
