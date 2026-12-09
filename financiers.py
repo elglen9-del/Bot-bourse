@@ -101,7 +101,7 @@ def _un(t: str) -> dict | None:
     return out if len(out) > 2 else None
 
 
-def completer(tickers: list[str], maxi: int = 250, demo: bool = False) -> dict:
+def completer(tickers: list[str], maxi: int = 500, demo: bool = False) -> dict:
     cache = charger()
     if demo:
         return {t: _demo(t) for t in tickers}
