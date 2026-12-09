@@ -28,7 +28,14 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-COLS = ["t", "p1", "p5", "p10", "p21", "vr", "atr", "h52", "nh", "gap", "rsi", "m20", "m50", "m200", "liq", "sp", "sec", "res"]
+COLS = ["t", "p1", "p5", "p10", "p21", "vr", "atr", "h52", "nh", "gap", "rsi", "m20", "m50", "m200", "liq", "sp", "sec", "res",
+        "set", "ent", "stp", "d20", "rs", "p63", "ht"]
+# set  setup swing : "cassure" (sort d'une consolidation de 4 semaines avec du volume), "repli" (tendance
+#      haussière qui revient vers sa moyenne 20 jours sur un volume calme), "tendance" (moyennes alignées
+#      20 > 50 > 200 et en hausse) ou vide
+# ent  entrée suggérée   stp  stop suggéré (sous le dernier creux, borné entre 1 et 3 amplitudes moyennes)
+# d20  écart à la moyenne 20 jours   rs  force relative 1-99 dans son marché (3, 6 et 12 mois, façon IBD)
+# p63  variation sur 3 mois          ht  plus haut des 20 dernières séances (hors aujourd'hui)
 
 SECTEURS = {
     "Technology": "Technologie", "Information Technology": "Technologie", "Healthcare": "Santé",
@@ -135,13 +142,72 @@ def ligne(tk: str, d: pd.DataFrame, info_sec: dict | None) -> list | None:
     sp = c.iloc[-15:]
     spark = [round(float(x / sp.iloc[0] * 100), 1) for x in sp]
     s = info_sec or {}
+    st, ent, stp, d20, ht = _setup(c, h, l, v, cl, atr or 0.02, rsi, vm)
+    sc = [perf(63), perf(126), perf(252)]
+    rs_brut = (2 * sc[0] + (sc[1] if sc[1] is not None else sc[0]) + (sc[2] if sc[2] is not None else sc[0])) if sc[0] is not None else None
     return [tk, _r(perf(1), 5), _r(perf(5), 5), _r(perf(10), 5), _r(perf(21), 5),
             _r(float(v.iloc[-1]) / vm, 2) if vm else None, _r(atr, 4), _r(cl / haut - 1, 4), nh,
             _r(float(o.iloc[-1]) / float(c.iloc[-2]) - 1, 5) if len(c) > 1 else None, _r(rsi, 1),
-            mm(20), mm(50), mm(200), 1, spark, s.get("sec"), s.get("res")]
+            mm(20), mm(50), mm(200), 1, spark, s.get("sec"), s.get("res"),
+            st, _r(ent, 4), _r(stp, 4), _r(d20, 4), rs_brut, _r(perf(63), 4), _r(ht, 4)]
 
 
-def construire(donnees: dict, univers: dict, demo: bool = False) -> dict:
+def _setup(c, h, l, v, cl, atr, rsi, vm):
+    """Setup swing du jour, entrée et stop suggérés. Règles classiques de swing trading, à jour de la clôture."""
+    if len(c) < 60:
+        return "", None, None, None, None
+    sma = lambda n: c.rolling(n).mean()
+    s20, s50, s200 = sma(20), sma(50), sma(200) if len(c) >= 200 else None
+    m20, m50 = float(s20.iloc[-1]), float(s50.iloc[-1])
+    m200 = float(s200.iloc[-1]) if s200 is not None else None
+    d20 = cl / m20 - 1
+    ht = float(h.iloc[-21:-1].max())
+    bas20 = float(l.iloc[-21:-1].min())
+    creux = float(l.iloc[-5:].min())
+    atr_abs = atr * cl
+    hausse50 = m50 > float(s50.iloc[-11])
+    aligne = cl > m20 > m50 and (m200 is None or m50 > m200) and hausse50
+
+    def borne(stop):   # stop entre 1 et 3 amplitudes moyennes sous le cours
+        return min(max(stop, cl - 3 * atr_abs), cl - 1 * atr_abs)
+
+    # cassure : clôture au-dessus du plus haut de 4 semaines, après une consolidation serrée, avec du volume
+    consolidation = (ht - bas20) / cl <= max(0.15, 6 * atr)
+    if cl > ht and consolidation and cl > m50 and vm and float(v.iloc[-1]) >= 1.5 * vm:
+        return "cassure", cl, borne(min(creux, ht) * 0.995), d20, ht
+    # repli : tendance haussière, recul de 3 % ou plus depuis le plus haut de 10 jours, retour près de la MM20,
+    # volume calme pendant le recul, RSI revenu au milieu
+    haut10 = float(c.iloc[-10:].max())
+    perf_avant = cl / float(c.iloc[-43]) - 1 if len(c) > 43 else 0
+    vol_calme = vm and float(v.iloc[-3:].mean()) < vm
+    if (cl > m50 and m20 > m50 and hausse50 and perf_avant >= 0.05 and cl <= haut10 * 0.97
+            and -0.03 <= d20 <= 0.02 and 35 <= rsi <= 58 and vol_calme):
+        return "repli", float(h.iloc[-1]) * 1.002, borne(creux * 0.995), d20, ht
+    if aligne and d20 <= 0.08:
+        return "tendance", cl, borne(min(creux, m20) * 0.995), d20, ht
+    return "", cl, cl - 1.5 * atr_abs, d20, ht
+
+
+def meteo(donnees: dict, idx: str | None, rs: list, i) -> dict:
+    """Météo du marché : indice au-dessus de ses moyennes 50 et 200 jours, et part des actions au-dessus de la MM50."""
+    pct50 = sum(1 for r in rs if r[i("m50")]) / len(rs) if rs else None
+    out = {"pct_mm50": round(pct50, 3) if pct50 is not None else None}
+    if idx and idx in donnees:
+        c = donnees[idx]["Close"].dropna()
+        if len(c) > 200:
+            out.update({"ix_mm50": bool(c.iloc[-1] > c.iloc[-50:].mean()), "ix_mm200": bool(c.iloc[-1] > c.iloc[-200:].mean()),
+                        "ix_p5": round(float(c.iloc[-1] / c.iloc[-6] - 1), 4), "ix_p21": round(float(c.iloc[-1] / c.iloc[-22] - 1), 4)})
+    a, b, p = out.get("ix_mm50"), out.get("ix_mm200"), pct50 or 0
+    if a and b and p >= 0.5:
+        out["statut"] = "favorable"
+    elif b is False and p < 0.4:
+        out["statut"] = "defavorable"
+    else:
+        out["statut"] = "prudence"
+    return out
+
+
+def construire(donnees: dict, univers: dict, demo: bool = False, indices: dict | None = None) -> dict:
     tks = [t for t in univers if t in donnees]
     sec = completer_secteurs(tks, demo=demo)
     lignes, valeur = [], {}
@@ -174,5 +240,14 @@ def construire(donnees: dict, univers: dict, demo: bool = False) -> dict:
             "au_dessus_mm50": round(sum(1 for r in rs if r[i("m50")]) / n, 3) if n else None,
             "au_dessus_mm200": round(sum(1 for r in rs if r[i("m200")]) / n, 3) if n else None,
             "hausse_1s": sum(1 for r in rs if (r[i("p5")] or 0) > 0),
+            "meteo": meteo(donnees, (indices or {}).get(m), rs, i),
+            "setups": sum(1 for r in rs if r[i("set")] in ("cassure", "repli") and r[i("liq")]),
         }
+        # force relative : rang 1-99 du score 3/6/12 mois au sein du marché
+        notes = sorted(r[i("rs")] for r in rs if r[i("rs")] is not None)
+        for r in rs:
+            x = r[i("rs")]
+            if x is not None and notes:
+                import bisect
+                r[i("rs")] = max(1, min(99, round(bisect.bisect_left(notes, x) / len(notes) * 100)))
     return {"cols": COLS, "lignes": lignes, "respiration": respiration, "le": datetime.now().isoformat(timespec="minutes")}

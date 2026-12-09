@@ -133,6 +133,17 @@ def evenements_portefeuilles(portefeuilles: dict | None, strategies: dict | None
     return ev
 
 
+def _marche(t: str, radar: dict | None) -> str | None:
+    for k in ("hausses", "baisses", "hausses_j", "baisses_j", "hausses_2s"):
+        for r in (radar or {}).get(k, []):
+            if r.get("ticker") == t:
+                return r.get("marche")
+    return _MARCHES.get(t)
+
+
+_MARCHES: dict = {}
+
+
 def evenements_resume(ecran: dict | None, radar: dict | None, maintenant: datetime | None = None) -> list[dict]:
     """Deux points par jour de semaine : le résumé du matin (8 h) et l'ouverture de Wall Street (15 h 45)."""
     from zoneinfo import ZoneInfo
@@ -150,11 +161,21 @@ def evenements_resume(ecran: dict | None, radar: dict | None, maintenant: dateti
         top = sorted([r for r in L if r[C["p5"]] is not None], key=lambda r: -r[C["p5"]])[:5]
         noms = {r["ticker"]: r["nom"] for k in ("hausses", "hausses_2s") for r in (radar or {}).get(k, [])}
         nh = sum(r[C["nh"]] for r in L)
+        resp = ecran.get("respiration", {})
+        meteo = {m: (v.get("meteo") or {}).get("statut") for m, v in resp.items()}
+        nm = {"favorable": "favorable", "prudence": "prudence", "defavorable": "défavorable"}
+        setups = sorted([r for r in L if r[C["set"]] in ("cassure", "repli") and meteo.get(_marche(r[0], radar)) != "defavorable"],
+                        key=lambda r: -(r[C["rs"]] or 0))[:5] if "set" in C else []
+        lignes = []
+        if meteo:
+            lignes.append("Météo : " + ", ".join(f"{m} {nm.get(v, v)}" for m, v in meteo.items() if v))
+        if setups:
+            lignes.append("Setups swing : " + ", ".join(f"{noms.get(r[0], r[0])} ({r[C['set']]}, force {r[C['rs']]})" for r in setups))
         if top:
-            ev.append({"cle": f"resume-{jour}", "ticker": "", "priorite": 3, "tags": ["coffee"],
-                       "titre": "Ce matin : les plus fortes hausses sur 1 semaine",
-                       "message": ", ".join(f"{noms.get(r[0], r[0])} {pc(r[C['p5']])}" for r in top)
-                                  + f". {nh} action(s) à un nouveau plus haut d'un an hier."})
+            lignes.append("Plus fortes hausses 1 semaine : " + ", ".join(f"{noms.get(r[0], r[0])} {pc(r[C['p5']])}" for r in top[:4]))
+        lignes.append(f"{nh} action(s) à un nouveau plus haut d'un an.")
+        ev.append({"cle": f"resume-{jour}", "ticker": "", "priorite": 3, "tags": ["coffee"],
+                   "titre": "Ton point swing du matin", "message": "\n".join(lignes)})
     if h >= 15.75:
         us = [r for r in (radar or {}).get("hausses_j", []) + (radar or {}).get("baisses_j", [])
               if r.get("marche") == "US" and abs(r.get("var_jour") or 0) >= 0.05]

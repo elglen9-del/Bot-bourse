@@ -457,8 +457,14 @@ def preparer(args) -> dict:
 
     # ---- écran de suivi (toutes les actions) ; fiches détaillées pour la liste de suivi
     try:
-        tableau = ec.construire(donnees, {tk: v for tk, v in univers.items() if tk in donnees}, demo=args.demo)
+        tableau = ec.construire(donnees, {tk: v for tk, v in univers.items() if tk in donnees}, demo=args.demo,
+                                 indices=fd.INDICES)
         print(f"    Écran de suivi : {len(tableau['lignes'])} actions ({round(time.time() - debut)} s)")
+        from collections import Counter
+        iset = tableau["cols"].index("set")
+        print(f"    Setups swing : {dict(Counter(r[iset] or 'aucun' for r in tableau['lignes']))}")
+        print("    Météo : " + ", ".join(f"{m} {v['meteo']['statut']}" for m, v in tableau["respiration"].items()))
+        notif._MARCHES.update({tk: v["marche"] for tk, v in univers.items()})
     except Exception as e:  # noqa: BLE001
         print(f"  ! écran : {e}")
         tableau = None

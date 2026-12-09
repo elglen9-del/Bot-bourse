@@ -517,6 +517,34 @@ h1{font-size:28px}
   .t-tete,.tl{grid-template-columns:30px minmax(0,1fr) 64px 80px repeat(4,66px)}
   .t-tete .cx:nth-of-type(n+5),.tl .cx:nth-of-type(n+5){display:none}
 }
+/* ============ swing */
+.routine{background:var(--surface-1);border:1px solid var(--border);border-radius:14px;padding:10px 14px;margin:2px 0 10px}
+.routine summary{display:flex;flex-direction:column;gap:2px;cursor:pointer;list-style:none}
+.routine summary::-webkit-details-marker{display:none}
+.routine summary b{font-size:15px}
+.routine ol{margin:8px 0 2px;padding-left:20px;font-size:13.5px;line-height:1.5;color:var(--text-secondary)}
+.routine ol b{color:var(--text-primary)}
+.meteo{border-radius:14px;padding:10px 14px;margin:4px 0 8px;background:var(--surface-1);border:1px solid var(--border)}
+.meteo p{margin:4px 0 6px;font-size:13px;line-height:1.45;color:var(--text-secondary)}
+.me-t{display:flex;align-items:center;gap:8px}.me-t b{font-size:15px}.me-t .tk{margin-left:auto}
+.me-pt{width:10px;height:10px;border-radius:50%;flex:none}
+.m-good .me-pt{background:var(--good)}.m-warning .me-pt{background:var(--warning)}.m-critical .me-pt{background:var(--critical)}
+.m-good.meteo{border-color:color-mix(in srgb,var(--good) 40%,var(--border))}
+.m-critical.meteo{border-color:color-mix(in srgb,var(--critical) 40%,var(--border))}
+.me-d{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--text-muted)}
+.meteo-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin:4px 0 8px}
+.me-c{display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:7px;text-align:left;background:var(--surface-1);border:1px solid var(--border);border-radius:12px;padding:8px 10px}
+.me-c b{font-size:14px}.me-c span:nth-of-type(2){grid-column:2;font-size:12.5px;font-weight:600}
+.me-c.m-good span:nth-of-type(2){color:var(--good)}.me-c.m-warning span:nth-of-type(2){color:var(--warning)}.me-c.m-critical span:nth-of-type(2){color:var(--critical)}
+.me-c .tk{grid-column:2}
+.su-t{display:flex;align-items:center;gap:8px}.su-t h3{margin:0}
+.setup .verdict b{font-variant-numeric:tabular-nums}
+.ck{list-style:none;margin:0;padding:0;font-size:13.5px;line-height:1.4}
+.ck li{padding:4px 0 4px 24px;position:relative}
+.ck li::before{position:absolute;left:0;top:3px;width:18px;height:18px;border-radius:50%;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.ck li.ok::before{content:"✓";background:var(--good-bg);color:var(--good)}
+.ck li.moy::before{content:"~";background:var(--warning-bg);color:var(--warning)}
+.ck li.ko::before{content:"✕";background:var(--critical-bg);color:var(--critical)}
 </style>
 </head>
 <body>
@@ -608,7 +636,7 @@ const VS = {forte:"good",opportunite:"good",surveiller:"warning",attendre:"warni
 const GR = {opp:["forte","opportunite"],surv:["surveiller","attendre"],eviter:["eviter"]};
 const cons = c => c==null?"–":c<=1.6?"Achat fort":c<=2.4?"Achat":c<=3.2?"Conserver":c<=4?"Vente":"Vente forte";
 const etat = {tab:"signaux", v:"opp", m:"tous", mm:"tous", mk:"hausses", per:"perf_1m", etfm:"tous", nb:25, p:"liste", actu:null, sel:null, tri:"score",
-               ec:"hausses", tm:"tous", ts:"", tn:30, liq:true};
+               ec:"setups", tm:"tous", ts:"", tn:30, liq:true};
 const lire = (k,d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const ecrire = (k,v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 let favoris = lire("favoris", []);
@@ -663,7 +691,7 @@ function majTexte(){
 /* ------------------------------------------------------------------ rendu */
 function tout(){
   majTexte();
-  indexEcran(); verifierAlertes();
+  indexEcran(); calcMedSect(); verifierAlertes();
   const nouv = Object.values(D.fil||{}).flat().filter(a=>a.nouveau).length;
   $("#bdg-actus").style.display = nouv ? "" : "none"; $("#bdg-actus").textContent = nouv;
   banniereAlertes(); rendreLundi(); tendances(); marches(); secteurs(); vueActifs("ETF"); vueActifs("Crypto"); vuePositions(); strategies(); infos();
@@ -674,14 +702,46 @@ function tout(){
 
 /* ================================================================== tendances (écran de suivi) */
 const ECRANS = {
+  setups:  {nom:"Setups swing", aide:"Replis dans une tendance haussière et cassures de consolidation, classés par qualité (checklist) puis par force relative.", f:r=>r.set==="repli"||r.set==="cassure", tri:"qualite"},
+  tendance:{nom:"En tendance", aide:"Moyennes 20, 50 et 200 jours alignées et en hausse, cours pas trop éloigné de sa moyenne 20 jours : à surveiller pour un repli.", f:r=>r.set==="tendance", tri:"rs"},
   hausses: {nom:"Meilleures hausses", aide:"Les plus fortes hausses sur la période choisie.", f:()=>true, tri:"perf"},
   hauts:   {nom:"Nouveaux plus hauts", aide:"Au plus haut d'un an (ou à moins de 2 %) : les acheteurs dominent.", f:r=>r.nh || (r.h52!=null && r.h52 >= -0.02), tri:"perf"},
   volume:  {nom:"Volume inhabituel", aide:"Volume du jour au moins 2 fois la moyenne : il se passe quelque chose.", f:r=>(r.vr||0) >= 2, tri:"vr"},
   gaps:    {nom:"Gaps du jour", aide:"Ouverture à plus de 3 % de la clôture de la veille.", f:r=>Math.abs(r.gap||0) >= 0.03, tri:"gap"},
-  repli:   {nom:"Repli dans la tendance", aide:"Forte hausse sur 2 semaines (+8 % ou plus) mais en baisse aujourd'hui : un point d'entrée possible.", f:r=>(r.p10||0) >= 0.08 && (r.p1||0) <= -0.01, tri:"p10"},
   baisses: {nom:"Plus fortes baisses", aide:"Les plus fortes baisses sur la période choisie.", f:()=>true, tri:"perf_asc"},
 };
-const COLS_T = {perf:"Période", p1:"Jour", p5:"1 sem.", p10:"2 sem.", p21:"1 mois", vr:"Volume", atr:"Amplitude", h52:"Plus haut 1 an", rsi:"RSI"};
+const COLS_T = {perf:"Période", p1:"Jour", p5:"1 sem.", p10:"2 sem.", p21:"1 mois", vr:"Volume", rs:"Force", h52:"Plus haut 1 an", qualite:"Qualité"};
+const SETUPS = {
+  cassure: {nom:"Cassure", c:"good", aide:"Le cours sort par le haut d'une consolidation de 4 semaines, avec un volume au moins 1,5 fois la moyenne. Entrée : maintenant ou sur un petit repli vers le niveau cassé. Stop : sous le dernier creux ou sous le niveau cassé."},
+  repli:   {nom:"Repli", c:"accent", aide:"Action en tendance haussière (+5 % ou plus sur 2 mois, moyennes 20 > 50 en hausse) qui recule de 3 % ou plus, revient près de sa moyenne 20 jours, sur un volume calme. Entrée : quand le cours repasse au-dessus du plus haut du jour. Stop : sous le creux des 5 dernières séances."},
+  tendance:{nom:"Tendance", c:"neutral", aide:"Moyennes 20, 50 et 200 jours alignées et en hausse. Pas encore de point d'entrée : attends un repli vers la moyenne 20 jours ou une cassure."},
+};
+const METEO = {
+  favorable:  {t:"Favorable", c:"good", aide:"Indice au-dessus de ses moyennes 50 et 200 jours, une majorité d'actions en tendance. Conditions normales pour le swing."},
+  prudence:   {t:"Prudence", c:"warning", aide:"Marché hésitant. Sois sélectif : seulement les meilleurs setups, positions plus petites (par exemple moitié de ton risque habituel)."},
+  defavorable:{t:"Défavorable", c:"critical", aide:"Indice sous sa moyenne 200 jours et peu d'actions en tendance. La plupart des achats échouent : évite les nouvelles positions, protège celles en cours."},
+};
+let medSect = {};
+function calcMedSect(){
+  medSect = {}; const G = {};
+  Object.values(E).forEach(r => { if (r.sec && r.p21!=null) (G[r.marche+"|"+r.sec] = G[r.marche+"|"+r.sec] || []).push(r.p21); });
+  Object.entries(G).forEach(([k,v]) => { v.sort((a,b)=>a-b); medSect[k] = v[Math.floor(v.length/2)]; });
+}
+function meteoDe(m){ return D.ecran?.respiration?.[m]?.meteo || null; }
+function checklist(r){
+  const me = meteoDe(r.marche)?.statut, sect = medSect[r.marche+"|"+r.sec], j = joursAvant(r.res);
+  const risque = r.ent && r.stp ? (r.ent - r.stp)/r.ent : null;
+  return [
+    {ok: me==="favorable" ? 1 : me==="prudence" ? 0.5 : 0, t:`Météo du marché : ${METEO[me]?.t.toLowerCase()||"inconnue"}`},
+    {ok: (r.rs||0) >= 70 ? 1 : (r.rs||0) >= 50 ? 0.5 : 0, t:`Force relative ${r.rs??"–"}/99 (70 ou plus idéal)`},
+    {ok: sect==null ? 0.5 : sect > 0 ? 1 : 0, t: sect==null ? "Secteur inconnu" : `Secteur ${sect>0?"en hausse":"en baisse"} sur 1 mois (${pct(sect,0)})`},
+    {ok: r.m50 && r.m200 !== 0 ? 1 : 0, t:"Au-dessus des moyennes 50 et 200 jours"},
+    {ok: j!=null && j>=0 && j<=10 ? 0 : 1, t: j!=null && j>=0 && j<=10 ? `Résultats dans ${j} jour${j>1?"s":""} : risque de trou` : "Pas de résultats dans les 10 jours"},
+    {ok: (r.rsi||0) < 75 ? 1 : 0, t:`RSI ${num(r.rsi,0)} ${(r.rsi||0)<75?"(pas suracheté)":"(suracheté)"}`},
+    {ok: risque==null ? 0.5 : risque <= 0.08 ? 1 : 0, t: risque==null ? "Stop à définir" : `Risque jusqu'au stop ${pct(risque,1).replace("+","")} ${risque<=0.08?"(8 % max.)":"(trop loin)"}`},
+  ];
+}
+function qualite(r){ return checklist(r).reduce((s,x)=>s+x.ok,0); }
 const MARCHES_E = () => [...new Set(Object.values(E).map(r=>r.marche))].filter(Boolean);
 function perfP(r){ return etat.vue==="jour" ? r.p1 : etat.vue==="2s" ? r.p10 : r.p5; }
 function joursAvant(iso){ if (!iso) return null; return Math.round((new Date(iso) - new Date(new Date().toDateString()))/864e5); }
@@ -692,6 +752,8 @@ function newsDe(t){
 }
 function tags(r, court){
   const T = [];
+  if (SETUPS[r.set]) T.push([SETUPS[r.set].c, SETUPS[r.set].nom + (r.set!=="tendance" ? ` · ${num(qualite(r),1).replace(",0","")}/7` : "")]);
+  if ((r.rs||0) >= 80) T.push(["good", `Force ${r.rs}`]);
   if (r.nh) T.push(["good","Plus haut 1 an"]);
   if ((r.vr||0) >= 2) T.push(["accent",`Volume ×${num(r.vr,1)}`]);
   if (Math.abs(r.gap||0) >= 0.03) T.push([r.gap>0?"good":"critical",`Gap ${pct(r.gap,0)}`]);
@@ -708,7 +770,7 @@ function ligneT(r){
     <div class="tl-sp">${spark(r.sp, 64, 24)}</div>
     <div class="tl-v"><b class="${v>=0?"pos":"neg"}">${pct(v)}</b><span class="tk">${etat.vue==="jour"?`${num(r.close,2)}${devM(r.marche)}`:`auj. <span class="${(r.p1||0)>=0?"pos":"neg"}">${pct(r.p1)}</span>`}</span></div>
     <span class="cx ${(r.p1||0)>=0?"pos":"neg"}">${pct(r.p1)}</span><span class="cx ${(r.p5||0)>=0?"pos":"neg"}">${pct(r.p5)}</span><span class="cx ${(r.p10||0)>=0?"pos":"neg"}">${pct(r.p10)}</span><span class="cx ${(r.p21||0)>=0?"pos":"neg"}">${pct(r.p21,0)}</span>
-    <span class="cx">×${num(r.vr,1)}</span><span class="cx">${pct(r.atr,1).replace("+","")}</span><span class="cx">${r.h52>=0?"au plus haut":pct(r.h52,0)}</span><span class="cx">${num(r.rsi,0)}</span>
+    <span class="cx">×${num(r.vr,1)}</span><span class="cx">${r.rs??"–"}</span><span class="cx">${r.h52>=0?"au plus haut":pct(r.h52,0)}</span><span class="cx">${num(qualite(r),1).replace(",0","")}/7</span>
   </div>`;
 }
 function brancherT(el){
@@ -718,6 +780,16 @@ function brancherT(el){
 function basculerFavori(t){
   favoris = favoris.includes(t) ? favoris.filter(x=>x!==t) : [...favoris, t]; ecrire("favoris", favoris);
   tendances(); vuePositions(); if (etat.sel) etoile();
+}
+function carteMeteo(m){
+  const Rs = D.ecran?.respiration || {};
+  const L = (m==="tous" ? Object.keys(Rs) : [m]).filter(k=>Rs[k]?.meteo);
+  if (!L.length) return "";
+  if (L.length === 1) { const x = Rs[L[0]].meteo, me = METEO[x.statut] || METEO.prudence;
+    return `<div class="meteo m-${me.c}"><div class="me-t"><span class="me-pt"></span><b>${esc(L[0])} : ${me.t}</b><span class="tk">${Rs[L[0]].setups} setup${Rs[L[0]].setups>1?"s":""}</span></div>
+      <p>${me.aide}</p><div class="me-d"><span>Indice ${x.ix_mm50?"au-dessus":"sous"} MM50</span><span>${x.ix_mm200?"au-dessus":"sous"} MM200</span><span>${Math.round((x.pct_mm50||0)*100)} % des actions > MM50</span>${x.ix_p21!=null?`<span>indice ${pct(x.ix_p21,1)} sur 1 mois</span>`:""}</div></div>`; }
+  return `<div class="meteo-l">${L.map(k => { const x = Rs[k].meteo, me = METEO[x.statut] || METEO.prudence;
+    return `<button class="me-c m-${me.c}" data-mt="${esc(k)}"><span class="me-pt"></span><b>${esc(k)}</b><span>${me.t}</span><span class="tk">${Rs[k].setups} setup${Rs[k].setups>1?"s":""}</span></button>`; }).join("")}</div>`;
 }
 function respiration(m){
   const Rs = D.ecran?.respiration || {}, L = m==="tous" ? Object.values(Rs) : [Rs[m]].filter(Boolean);
@@ -736,16 +808,29 @@ function tendances(){
   let L = Object.values(E).filter(r => (etat.tm==="tous" || r.marche===etat.tm) && (!etat.ts || r.sec===etat.ts) && (!etat.liq || r.liq) && perfP(r)!=null && ec.f(r));
   const secs = [...new Set(Object.values(E).filter(r=>etat.tm==="tous"||r.marche===etat.tm).map(r=>r.sec).filter(Boolean))].sort();
   const cle = triT || ec.tri, k = {perf:r=>-perfP(r), perf_asc:r=>perfP(r), vr:r=>-(r.vr||0), gap:r=>-Math.abs(r.gap||0), p10:r=>-(r.p10||0),
-    p1:r=>-(r.p1||0), p5:r=>-(r.p5||0), p21:r=>-(r.p21||0), atr:r=>-(r.atr||0), h52:r=>-(r.h52??-9), rsi:r=>-(r.rsi||0)}[cle] || (r=>-perfP(r));
+    p1:r=>-(r.p1||0), p5:r=>-(r.p5||0), p21:r=>-(r.p21||0), atr:r=>-(r.atr||0), h52:r=>-(r.h52??-9), rsi:r=>-(r.rsi||0),
+    rs:r=>-(r.rs||0), qualite:r=>-(qualite(r)*100 + (r.rs||0))}[cle] || (r=>-perfP(r));
   L.sort((a,b)=>k(a)-k(b));
   const vis = L.slice(0, etat.tn);
+  const nSet = Object.values(E).filter(r=>(r.set==="repli"||r.set==="cassure") && r.liq).length;
+  const nAlA = alertes.filter(a=>!a.declenchee).length;
   el.innerHTML = `
+    <details class="routine" ${lire("routine_ouverte", matchMedia("(min-width:900px)").matches)?"open":""}><summary><b>Ma routine swing</b><span class="tk">${nSet} setups · ${favoris.length} dans ma liste · ${nAlA} alerte${nAlA>1?"s":""}</span></summary>
+      <ol>
+        <li><b>Météo du marché</b> : favorable, on trade normalement ; prudence, positions réduites de moitié ; défavorable, pas de nouvel achat.</li>
+        <li><b>Setups swing</b> : repère 3 à 5 candidates avec une qualité de 6/7 ou plus, ajoute-les à ta liste (☆).</li>
+        <li><b>Fiche</b> : lis « Pourquoi ça bouge », vérifie la checklist et la date des résultats.</li>
+        <li><b>Alerte</b> au prix d'entrée suggéré, plutôt que de surveiller l'écran.</li>
+        <li><b>Plan de trade</b> quand l'alerte sonne : la quantité respecte ton risque. Enregistre la position.</li>
+        <li><b>Gestion</b> dans Suivi : remonte le stop à +1 R, prends une partie à +2 R, sors sous la moyenne 20 jours. Note tout dans le journal.</li>
+      </ol></details>
     <div class="chips-f ecrans" id="t-ec">${Object.entries(ECRANS).map(([id,x])=>`<button class="chip-f ${id===etat.ec?"on":""}" data-v="${id}">${x.nom}</button>`).join("")}</div>
     <div class="t-barre">
       <div class="chips-f" id="t-m"><button class="chip-f ${etat.tm==="tous"?"on":""}" data-v="tous">Tous</button>${ms.map(m=>`<button class="chip-f ${m===etat.tm?"on":""}" data-v="${esc(m)}">${esc(m)}</button>`).join("")}</div>
       <div class="t-sel"><select id="t-sec" aria-label="Secteur"><option value="">Tous les secteurs</option>${secs.map(x=>`<option ${x===etat.ts?"selected":""}>${esc(x)}</option>`).join("")}</select>
-        <select id="t-tri" aria-label="Trier par">${Object.entries({"":"Tri de l'écran",p1:"Jour",p5:"1 semaine",p10:"2 semaines",p21:"1 mois",vr:"Volume relatif",atr:"Amplitude",h52:"Proche du plus haut",rsi:"RSI"}).map(([v,t])=>`<option value="${v}" ${(triT||"")===v?"selected":""}>${t}</option>`).join("")}</select></div>
+        <select id="t-tri" aria-label="Trier par">${Object.entries({"":"Tri de l'écran",qualite:"Qualité swing",rs:"Force relative",p1:"Jour",p5:"1 semaine",p10:"2 semaines",p21:"1 mois",vr:"Volume relatif",atr:"Amplitude",h52:"Proche du plus haut",rsi:"RSI"}).map(([v,t])=>`<option value="${v}" ${(triT||"")===v?"selected":""}>${t}</option>`).join("")}</select></div>
     </div>
+    ${carteMeteo(etat.tm)}
     ${respiration(etat.tm)}
     <p class="t-aide">${esc(ec.aide)} ${L.length} action${L.length>1?"s":""}${etat.ts?" · "+esc(etat.ts):""}. <button class="lien-in" id="t-liq">${etat.liq?"Peu liquides masquées":"Toutes les actions"}</button></p>
     <div class="t-tete"><span></span><span>Action</span><span></span><span>${LVUE_C()}</span>${Object.entries(COLS_T).filter(([k])=>k!=="perf").map(([k,t])=>`<button class="cx" data-tri="${k}">${t}${cle===k?" ↓":""}</button>`).join("")}</div>
@@ -756,6 +841,8 @@ function tendances(){
   const clic = (sel, f) => { const x = $(sel); if (x) x.onclick = e => { const b = e.target.closest("button"); if (b) f(b); }; };
   clic("#t-ec", b => { etat.ec = b.dataset.v; triT = null; etat.tn = 30; tendances(); });
   clic("#t-m", b => { etat.tm = b.dataset.v; etat.ts = ""; etat.tn = 30; tendances(); });
+  el.querySelectorAll("[data-mt]").forEach(b => b.onclick = () => { etat.tm = b.dataset.mt; etat.tn = 30; tendances(); });
+  $(".routine").ontoggle = ev => ecrire("routine_ouverte", ev.target.open);
   $("#t-sec").onchange = e => { etat.ts = e.target.value; etat.tn = 30; tendances(); };
   $("#t-tri").onchange = e => { triT = e.target.value || null; tendances(); };
   $("#t-liq").onclick = () => { etat.liq = !etat.liq; tendances(); };
@@ -866,11 +953,26 @@ function vueJournal(){
 }
 
 /* ================================================================== plan de trade */
+function blocSetup(e){
+  if (!e || !e.t) return "";
+  const S = SETUPS[e.set], ck = checklist(e), q = qualite(e);
+  const verdict = !S ? "Pas de setup swing aujourd'hui" : e.set === "tendance" ? "En tendance : attendre un point d'entrée" : q >= 6 ? "Setup de bonne qualité" : q >= 4.5 ? "Setup correct, avec des réserves" : "Setup fragile";
+  const c = !S ? "neutral" : e.set === "tendance" ? "neutral" : q >= 6 ? "good" : q >= 4.5 ? "warning" : "critical";
+  return `<div class="bloc setup"><div class="su-t"><h3>Setup swing</h3>${S?`<span class="tg tg-${S.c}">${S.nom}</span>`:""}</div>
+    <div class="verdict" style="background:var(--${c}-bg, var(--neutral-bg));color:var(--${c === "neutral" ? "text-secondary" : c})"><span>${verdict}</span><b>${num(q,1).replace(",0","")}/7</b></div>
+    ${S?`<p class="p" style="margin:6px 0 8px">${S.aide}</p>`:`<p class="p" style="margin:6px 0 8px">Ni repli propre, ni cassure, ni tendance alignée. Le plan ci-dessous utilise un stop à 1,5 fois l'amplitude moyenne.</p>`}
+    <ul class="ck">${ck.map(x=>`<li class="${x.ok>=1?"ok":x.ok>0?"moy":"ko"}">${esc(x.t)}</li>`).join("")}</ul>
+    ${S && e.set!=="tendance" && e.ent ? `<div class="pl-g" style="margin-top:8px"><div><span>Entrée suggérée</span><b>${num(e.ent,2)}</b></div><div><span>Stop suggéré</span><b class="neg">${num(e.stp,2)}</b></div></div>` : ""}
+  </div>`;
+}
 function planTrade(t){
   const c = cours(t), e = E[t] || {}, atr = e.atr || 0.02;
-  const ent = c.close, stop = Math.round(ent*(1-1.5*atr)*100)/100, obj = Math.round((ent + 2*(ent-stop))*100)/100;
+  const deSetup = e.ent && e.stp && e.stp < e.ent && (e.set==="repli" || e.set==="cassure" || e.set==="tendance");
+  const ent = Math.round((deSetup ? e.ent : c.close)*100)/100, stop = Math.round((deSetup ? e.stp : c.close*(1-1.5*atr))*100)/100;
+  const obj = Math.round((ent + 2*(ent-stop))*100)/100;
+  const risqueAj = meteoDe(c.marche)?.statut === "prudence" ? 0.5 : meteoDe(c.marche)?.statut === "defavorable" ? 0.25 : 1;
   return `<div class="bloc" id="plan"><h3>Plan de trade</h3>
-    <p class="p" style="margin:0 0 8px">Stop proposé à 1,5 fois l'amplitude moyenne (${pct(atr,1).replace("+","")} par séance), objectif à 2 fois le risque. Taille calculée pour ne pas perdre plus de ${num(reglages.risque,1)} % de ton capital si le stop est touché.</p>
+    <p class="p" style="margin:0 0 8px">${deSetup ? `Entrée et stop issus du setup (${SETUPS[e.set].nom.toLowerCase()})` : `Stop à 1,5 fois l'amplitude moyenne (${pct(atr,1).replace("+","")} par séance)`}, objectif à 2 fois le risque. Taille calculée pour ne pas perdre plus de ${num(reglages.risque*risqueAj,2)} % de ton capital si le stop est touché${risqueAj<1?` (risque réduit car marché en ${METEO[meteoDe(c.marche).statut].t.toLowerCase()})`:""}.</p>
     <div class="trois"><label class="champ"><span>Entrée</span><input id="pl-e" type="number" inputmode="decimal" step="any" value="${Math.round(ent*100)/100}"></label>
       <label class="champ"><span>Stop</span><input id="pl-s" type="number" inputmode="decimal" step="any" value="${stop}"></label>
       <label class="champ"><span>Objectif</span><input id="pl-o" type="number" inputmode="decimal" step="any" value="${obj}"></label></div>
@@ -881,7 +983,8 @@ function brancherPlan(t){
   const c = cours(t), dv = devM(c.marche);
   const calc = () => {
     const e = +$("#pl-e").value, s = +$("#pl-s").value, o = +$("#pl-o").value;
-    const risqueU = e - s, budget = reglages.capital * reglages.risque/100;
+    const st = meteoDe(c.marche)?.statut, aj = st === "prudence" ? 0.5 : st === "defavorable" ? 0.25 : 1;
+    const risqueU = e - s, budget = reglages.capital * reglages.risque/100 * aj;
     if (!(e>0) || !(risqueU>0)) { $("#pl-res").innerHTML = `<p class="p neg">Le stop doit être sous le prix d'entrée.</p>`; return null; }
     let q = Math.floor(budget / risqueU), plafond = false;
     if (q*e > reglages.capital) { q = Math.floor(reglages.capital / e); plafond = true; }
@@ -1220,6 +1323,15 @@ function etatPosition(p){
   const jours = Math.floor((Date.now() - new Date(p.date)) / 864e5 * 5/7);
   const dmax = D?.strategies?.[p.strategie]?.duree_max;
   if (dmax && jours >= dmax) al.push(["warning",`Durée prévue dépassée (~${jours} séances sur ${dmax})`]);
+  const e = E[p.ticker];
+  if (c && p.stop && p.stop < p.prix) {
+    const R = (last - p.prix) / (p.prix - p.stop);
+    if (R >= 2) al.push(["good", `+${num(R,1)} R : objectif de 2 fois le risque atteint. Vends une partie ou remonte ton stop sous la moyenne 20 jours.`]);
+    else if (R >= 1 && p.stop < p.prix) al.push(["good", `+${num(R,1)} R : remonte ton stop à ton prix d'achat (${px(p.prix,p)}) pour ne plus pouvoir perdre.`]);
+  }
+  if (e && e.m20 === 0 && last > (p.stop||0)) al.push(["warning","Clôture sous la moyenne 20 jours : signal de sortie fréquent en swing."]);
+  const jr = joursAvant(e?.res); if (jr != null && jr >= 0 && jr <= 3) al.push(["warning", `Résultats ${jr===0?"aujourd'hui":`dans ${jr} jour${jr>1?"s":""}`} : l'action peut ouvrir loin de ton stop.`]);
+  if (!dmax && jours >= 15 && (last/p.prix - 1) < 0.03) al.push(["warning", `${jours} séances sans vrai progrès : un trade qui traîne immobilise ton capital.`]);
   const sig = D?.opportunites.find(o => o.ticker===p.ticker && o.news_synthese?.grave);
   if (sig) al.push(["critical",`Mauvaise nouvelle : ${sig.news_synthese.titre_grave}`]);
   return {c, last, pnl, pnlp, al, jours};
@@ -1240,7 +1352,7 @@ function vuePositions(){
     const lo = p.stop ?? p.prix*0.9, hi = p.objectif ?? p.prix*1.1, pos = x => Math.max(0, Math.min(100, (x-lo)/(hi-lo)*100));
     return `<button class="pos-c" data-i="${i}">
       <div class="pos-l"><div class="nm">${esc(p.nom)}</div><div class="px ${e.pnl>=0?"pos":"neg"}" style="font-weight:700">${argent(e.pnl,p.marche)}</div></div>
-      <div class="pos-l tk"><span>${p.ticker} · ${num(p.quantite,0)} × ${px(p.prix,p)}${p.strategie?" · "+esc(nomStrat(p.strategie)):""}</span><span class="${e.pnlp>=0?"pos":"neg"}">${pct(e.pnlp)}</span></div>
+      <div class="pos-l tk"><span>${p.ticker} · ${num(p.quantite,0)} × ${px(p.prix,p)}${p.strategie?" · "+esc(nomStrat(p.strategie)):""}</span><span class="${e.pnlp>=0?"pos":"neg"}">${pct(e.pnlp)}${p.stop && p.stop<p.prix ? ` · ${num((e.last-p.prix)/(p.prix-p.stop),1)} R` : ""}</span></div>
       <div class="pos-l tk"><span>Cours ${px(e.last,p)}${e.c?` (${pct(etat.vue!=="jour" ? D.prix[p.ticker]?.[8] : e.c.var)} ${LVUE_C()})`:" (cours indisponible)"}</span><span>${e.jours} séance(s)</span></div>
       ${p.stop||p.objectif?`<div class="jauge"><b style="left:${pos(p.prix)}%"></b><i style="left:calc(${pos(e.last)}% - 1px)"></i></div>
       <div class="jl"><span>Stop ${px(p.stop,p)}</span><span>Objectif ${px(p.objectif,p)}</span></div>`:""}
@@ -1483,6 +1595,7 @@ function ficheSimple(t, silencieux){
     <div class="f-prix"><b>${px(o.cours,o)}</b><span class="${(c.var||0)>=0?"pos":"neg"}">${pct(c.var)} aujourd'hui</span></div>
     ${tags(e, true) ? `<div class="tgs" style="margin:6px 0 2px">${tags(e, true)}</div>` : ""}
     <div class="perfs">${[["Jour",e.p1??c.var],["1 sem.",e.p5],["2 sem.",e.p10],["1 mois",e.p21]].map(([k,v])=>`<div><span>${k}</span><b class="${(v||0)>=0?"pos":"neg"}">${pct(v)}</b></div>`).join("")}</div>
+    ${blocSetup(e)}
     <div class="bloc"><h3>Graphique</h3>${controlesGraphe()}
       <div class="legend"><span><i style="background:var(--series-1)"></i>Cours</span><span><i style="background:var(--series-2)"></i>MM 20</span><span><i style="border-top:2px dashed var(--text-muted)"></i>MM 50</span><span><i style="background:var(--series-3)"></i>MM 200</span></div>
       <div class="chart" id="ch"><p class="p">Chargement…</p></div><div class="tk" id="g-perf" style="margin-top:4px"></div></div>
