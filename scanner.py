@@ -726,7 +726,7 @@ def publier(etat: dict, args) -> Path:
         (Path(args.site) / "journal.json").write_text(
             json.dumps(nettoyer({"entrees": journal}), ensure_ascii=False), encoding="utf-8")
     if not args.demo and not args.maintenant:   # pas de notification pendant un test à date simulée
-        n = notif.notifier(resultats, nw._cle, os.environ.get("APP_URL"), actifs["ETF"] + actifs["Crypto"], liste_lundi,
+        n = notif.notifier(resultats, nw._cle, os.environ.get("APP_URL"), actifs["Crypto"], liste_lundi,
                             None, strategies, etat.get("ecran"), radar, nouveaux)
         if n:
             print(f"  {n} notification(s) envoyée(s) sur l'iPhone")

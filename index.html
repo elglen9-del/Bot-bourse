@@ -604,7 +604,7 @@ body[data-tab=infos] .outils,body[data-tab=strategies] .outils{display:none}
     </div>
   </div>
   <div class="outils">
-    <button class="champ-rech" id="ouvrir-rech" aria-label="Rechercher une action, un ETF ou une crypto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>Action, ETF, crypto…</button>
+    <button class="champ-rech" id="ouvrir-rech" aria-label="Rechercher une action, un ETF ou une crypto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>Action, crypto…</button>
     <div class="seg seg-vue" id="seg-vue" role="tablist" aria-label="Période des variations"><button data-v="jour">Jour</button><button data-v="semaine">1 sem.</button><button data-v="2s">2 sem.</button></div>
   </div>
 </header>
@@ -623,7 +623,6 @@ body[data-tab=infos] .outils,body[data-tab=strategies] .outils{display:none}
   <div id="bouge"></div>
   <div id="liste-mk"></div>
 </section>
-<section class="vue" id="v-etf"></section>
 <section class="vue" id="v-crypto"></section>
 <section class="vue" id="v-positions">
   <div class="seg" id="seg-p"><button data-v="liste" class="on">Ma liste</button><button data-v="positions">Positions</button><button data-v="journal">Journal</button></div>
@@ -636,7 +635,6 @@ body[data-tab=infos] .outils,body[data-tab=strategies] .outils{display:none}
   <button data-t="signaux" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>Tendances<span class="bdg" id="bdg-opp" style="display:none"></span></button>
   <button data-t="marches"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Marchés<span class="bdg" id="bdg-actus" style="display:none"></span></button>
   <button data-t="positions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg>Suivi<span class="bdg" id="bdg-pos" style="display:none"></span></button>
-  <button data-t="etf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg>ETF</button>
   <button data-t="crypto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 7.5h4a2.25 2.25 0 0 1 0 4.5h-4zM9.5 12h4.5a2.25 2.25 0 0 1 0 4.5H9.5zM9.5 7.5v9M11 6v1.5M11 16.5V18M13 6v1.5M13 16.5V18"/></svg>Crypto</button>
 </nav>
 
@@ -740,7 +738,7 @@ function tout(){
   indexEcran(); calcMedSect(); verifierAlertes();
   const nouv = Object.values(D.fil||{}).flat().filter(a=>a.nouveau).length;
   $("#bdg-actus").style.display = nouv ? "" : "none"; $("#bdg-actus").textContent = nouv;
-  banniereAlertes(); rendreLundi(); tendances(); marches(); secteurs(); vueActifs("ETF"); vueActifs("Crypto"); vuePositions(); strategies(); infos();
+  banniereAlertes(); rendreLundi(); tendances(); marches(); secteurs(); vueActifs("Crypto"); vuePositions(); strategies(); infos();
   if (etat.sel) ouvrir(etat.sel, true);
 }
 
@@ -1493,7 +1491,7 @@ function vueActifs(type){
     if (b.dataset.f==="per") { etat.per = b.dataset.v; ecrire("per", etat.per);
       const nv = etat.per==="var_jour" ? "jour" : etat.per==="perf_1s" ? "semaine" : null;
       if (nv && nv!==etat.vue) { etat.vue = nv; ecrire("vue", nv); majVue(); tout(); return; }
-      vueActifs("ETF"); vueActifs("Crypto"); return; }
+      vueActifs("Crypto"); return; }
     f[b.dataset.f] = b.dataset.v; vueActifs(type); });
   const st = el.querySelector("[data-tri]"); st.onchange = () => { f.tri = st.value; vueActifs(type); };
   const rz = el.querySelector("[data-raz]"); if (rz) rz.onclick = () => { Object.assign(f, {cat:"tous", tend:"tous", sig:"tous"}); vueActifs(type); };
@@ -2015,7 +2013,7 @@ async function dessiner(o){
 function graphe(o){ dessiner(o); }
 
 /* ------------------------------------------------------------------ navigation */
-const TITRES = {signaux:"Tendances", marches:"Marchés", etf:"ETF", crypto:"Crypto", positions:"Suivi", strategies:"Résultats des tests", infos:"Réglages"};
+const TITRES = {signaux:"Tendances", marches:"Marchés", crypto:"Crypto", positions:"Suivi", strategies:"Résultats des tests", infos:"Réglages"};
 const defilement = {};
 function allerA(tab){
   defilement[etat.tab] = window.scrollY;
@@ -2037,8 +2035,8 @@ function indexRecherche(){
   const sig = {}; (D.opportunites||[]).forEach(o => { if (!sig[o.ticker] || o.score > sig[o.ticker].score) sig[o.ticker] = o; });
   const act = {}; [...(D.actifs?.ETF||[]), ...(D.actifs?.Crypto||[])].forEach(a => act[a.ticker] = a);
   rech.idx = Object.entries(D.prix||{}).map(([t,p]) => { const a = act[t];
-    return {ticker:t, sym:a?.sym||t, nom:p[0], marche:p[1], type:typeActif(p[1]), close:p[2], var_jour:p[3], var_5j:p[8], o:sig[t], a,
-            k:sansAccent(t+" "+(a?.sym||"")+" "+p[0])}; });
+    return typeActif(p[1])==="ETF" ? null : {ticker:t, sym:a?.sym||t, nom:p[0], marche:p[1], type:typeActif(p[1]), close:p[2], var_jour:p[3], var_5j:p[8], o:sig[t], a,
+            k:sansAccent(t+" "+(a?.sym||"")+" "+p[0])}; }).filter(Boolean);
   rech.src = D; return rech.idx;
 }
 function surligner(txt, q){
@@ -2055,7 +2053,7 @@ function ligneRech(r, q){
 }
 function rendreRech(){
   if (!D) return;
-  $("#rech-types").innerHTML = ["Tout","Actions","ETF","Crypto"].map(t=>`<button class="chip-f ${t===rech.type?"on":""}" data-t="${t}">${t}</button>`).join("");
+  $("#rech-types").innerHTML = ["Tout","Actions","Crypto"].map(t=>`<button class="chip-f ${t===rech.type?"on":""}" data-t="${t}">${t}</button>`).join("");
   const q = sansAccent(rech.q.trim()), I = indexRecherche().filter(r => rech.type==="Tout" || r.type===rech.type);
   const el = $("#rech-res"), per = etat.vue!=="jour" ? "sur 5 jours" : "du jour";
   if (!q) {
