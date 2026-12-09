@@ -171,10 +171,18 @@ def _setup(c, h, l, v, cl, atr, rsi, vm):
     def borne(stop):   # stop entre 1 et 3 amplitudes moyennes sous le cours
         return min(max(stop, cl - 3 * atr_abs), cl - 1 * atr_abs)
 
-    # cassure : clôture au-dessus du plus haut de 4 semaines, après une consolidation serrée, avec du volume
-    consolidation = (ht - bas20) / cl <= max(0.15, 6 * atr)
-    if cl > ht and consolidation and cl > m50 and vm and float(v.iloc[-1]) >= 1.5 * vm:
+    # cassure : sortie par le haut d'une consolidation de 4 semaines, avec du volume.
+    # Aujourd'hui (séance parfois en cours : volume partiel, seuil 1 fois la moyenne) ou hier (journée
+    # complète, seuil 1,5 fois) à condition que le cours tienne au-dessus du niveau cassé.
+    consolidation = lambda haut, bas: (haut - bas) / cl <= max(0.15, 6 * atr)
+    if cl > ht and consolidation(ht, bas20) and cl > m50 and vm and float(v.iloc[-1]) >= 1.0 * vm:
         return "cassure", cl, borne(min(creux, ht) * 0.995), d20, ht
+    if len(c) > 23:
+        ht1, bas1 = float(h.iloc[-22:-2].max()), float(l.iloc[-22:-2].min())
+        vm1 = float(v.iloc[-22:-2].mean())
+        if (float(c.iloc[-2]) > ht1 and cl >= ht1 and consolidation(ht1, bas1) and cl > m50
+                and vm1 and float(v.iloc[-2]) >= 1.5 * vm1):
+            return "cassure", cl, borne(min(creux, ht1) * 0.995), d20, ht1
     # repli : tendance haussière, recul de 3 % ou plus depuis le plus haut de 10 jours, retour près de la MM20,
     # volume calme pendant le recul, RSI revenu au milieu
     haut10 = float(c.iloc[-10:].max())
